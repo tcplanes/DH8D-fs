@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="Windows-1252"?>
+<!-- DH8D toolbar panel, compiled to InGamePanels\dh8d-menu.spb by the SPB asset group. The simulator reads the attributes; id = panel-id of the
+     <ingame-ui> element in DH8D_Menu.html, url relative to the package, icon = html_ui/icons/toolbar/<icon>.svg, sizes in percent of the screen height. -->
+<SimBase.Document Type="InGamePanels" version="1,0">
+  <Filename>dh8d-menu.spb</Filename>
+  <InGamePanels.InGamePanelDefinition
+    id="PANEL_DH8D_MENU"
+    Name="DH8D-fs"
+    url="html_ui/InGamePanels/DH8D_Menu/DH8D_Menu.html"
+    icon="ICON_TOOLBAR_DH8D_MENU"
+    resizeDirections="Both"
+    minWidth="34"
+    minHeight="36"
+    defaultWidth="60"
+    defaultHeight="74"
+    defaultTop="12"
+    defaultRight="4"
+    buttonVisible="true">
+    <minWidth>34</minWidth>
+    <minHeight>36</minHeight>
+    <defaultWidth>60</defaultWidth>
+    <defaultHeight>74</defaultHeight>
+    <defaultTop>12</defaultTop>
+    <defaultRight>4</defaultRight>
+    <resizeDirections>Both</resizeDirections>
+  </InGamePanels.InGamePanelDefinition>
+</SimBase.Document>

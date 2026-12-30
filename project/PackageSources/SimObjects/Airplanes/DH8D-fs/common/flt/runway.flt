@@ -1,0 +1,19 @@
+[Switches.0]
+BeaconLights = False
+LandingLights = False
+LogoLights = False
+NavLights = False
+RecognitionLights = False
+StrobeLights = False
+TaxiLights = False
+WingLights = False
+
+[Electrical.0]
+Battery[MainBatt] = Switch:False #Capacity:40
+Battery[AuxBatt] = Switch:False #Capacity:40
+
+[Controls.0]
+ParkingBrake=100.00
+
+[LocalVars.0]
+DH8D_FLT_STATE=4

@@ -1,0 +1,29 @@
+# generated: packages, builds, tests
+/project/Packages/
+/project/_PackageInt/
+/project2020/
+/native/build/out*/
+/native/build/objcache/
+/work/
+/logs/
+__pycache__/
+node_modules/
+# joined from project/model_parts
+/project/PackageSources/SimObjects/Airplanes/DH8D-fs/common/model/x0_DH8D_ext.bin
+/project/PackageSources/SimObjects/Airplanes/DH8D-fs/common/model/x0_DH8D_interior.bin
+*.wasm
+*.o
+*.obj
+*.blend1
+*.log
+*.bak
+*.zip
+*.psd
+*.pdf
+*.mp4
+
+# secrets
+.env
+*.pem
+*.key
+credentials.json

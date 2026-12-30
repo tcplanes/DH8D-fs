@@ -1,0 +1,65 @@
+#pragma once
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <cstdint>
+
+namespace dh8 {
+namespace avx {
+namespace fms {
+
+template <int N> struct Str {
+  char s[N];
+  Str() { s[0] = 0; }
+  Str(const char *x) { set(x); }
+  void set(const char *x) {
+    int i = 0;
+    if (x) for (; x[i] && i < N - 1; i++) s[i] = x[i];
+    s[i] = 0;
+  }
+  Str &operator=(const char *x) { set(x); return *this; }
+  template <int M> Str &operator=(const Str<M> &o) { set(o.s); return *this; }
+  bool operator==(const char *x) const { return std::strcmp(s, x ? x : "") == 0; }
+  bool operator!=(const char *x) const { return !(*this == x); }
+  template <int M> bool operator==(const Str<M> &o) const { return std::strcmp(s, o.s) == 0; }
+  template <int M> bool operator!=(const Str<M> &o) const { return std::strcmp(s, o.s) != 0; }
+  bool empty() const { return !s[0]; }
+  int len() const { return (int)std::strlen(s); }
+  const char *c() const { return s; }
+  Str &operator+=(const char *x) { int l = len(); if (x) for (int i = 0; x[i] && l < N - 1; i++) s[l++] = x[i]; s[l] = 0; return *this; }
+  void fmt(const char *f, ...) {
+    va_list a; va_start(a, f); std::vsnprintf(s, N, f, a); va_end(a);
+  }
+  void cat(const char *x) { int l = len(); int i = 0; for (; x && x[i] && l < N - 1; i++) s[l++] = x[i]; s[l] = 0; }
+};
+typedef Str<8> S8;
+typedef Str<16> S16;
+typedef Str<32> S32;
+typedef Str<64> S64;
+
+enum Col : uint8_t { C_NONE, C_G, C_C, C_W, C_Y, C_M, C_A, C_R, C_D, C_O, C_GR, C_DIMY, C_LA, C_BR, C_DIMW, C_BL, C_AC };   // LA BR GR: S/W 3000 label / frame / unavailable; DIMW: 3000 MSG off phase
+// S/W 3000 screens: C_LA label amber, C_G value green, C_BR / C_O frame, C_M active leg magenta,
+// C_C mode light blue; prompts C_W, warnings C_Y / C_A and C_GR / C_D as named
+struct Cell { char ch = 0; uint8_t col = 0; bool small = false, inv = false; };
+struct VLine { float c1, r1, c2, r2, w; uint8_t col; };
+enum VSpecial { VS_NONE, VS_XFILL_UNITS, VS_SW_BAR, VS_SW_FILL, VS_BUS_FAIL, VS_HOLD };
+struct View {
+  Cell cells[12][25];         // [row 1..11][col 1..24]
+  int ngfx = 0; VLine gfx[48];
+  int special = VS_NONE; double sp[8];
+  S32 title; int n = 1; bool nopage = false, notitle = false; int sub_override = 0; uint8_t title_col = 0; int mbox = 0;
+  bool overlay = false; double ov_c0 = 0, ov_r0 = 0, ov_r1 = 0; Cell ov_cells[12][25]; uint8_t ov_col = C_Y;   // ov_col: border of the window
+  // whole screen (build_cdu_view): on = powered (else a dark screen), err = scratch / error line below row 11 (yellow),
+  // disp_off = 3000 DISPLAY shift in rows (up +), lab = VS_XFILL_UNITS labels; 3000 title: tgap spaces before the page
+  // number, pgfmt its format ("%d/%d"), tcol fixed column (0 = centred), tleft text at column 2
+  bool on = false; Str<32> err; float disp_off = 0; Str<8> lab[2];
+  int tgap = 0; Str<8> pgfmt; int tcol = 0; Str<8> tleft; uint8_t tleft_col = 0;
+  void clear();
+};
+static const char ARR_R = 26, ARR_L = 27, ARR_U = 24, ARR_D = 25, DEG = 31;
+void V_put(View &v, int r, int c, const char *s, int col, bool small = false, bool inv = false);
+void V_line(View &v, double c1, double r1, double c2, double r2, int col, double w = 2);
+
+}  // namespace fms
+}  // namespace avx
+}  // namespace dh8

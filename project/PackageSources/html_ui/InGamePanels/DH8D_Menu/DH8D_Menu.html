@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>DH8D-fs</title>
+  <meta charset="utf-8"/>
+  <link rel="stylesheet" href="/SCSS/common.css"/>
+  <script type="text/javascript" src="/JS/coherent.js"></script>
+  <script type="text/javascript" src="/JS/common.js"></script>
+  <script type="text/javascript" src="/JS/dataStorage.js"></script>
+  <script type="text/javascript" src="/JS/buttons.js"></script>
+  <script type="text/javascript" src="/JS/simvar.js"></script>
+  <script type="text/javascript" src="/JS/Services/ToolBarPanels.js"></script>
+  <link rel="import" href="/templates/NewPushButton/NewPushButton.html"/>
+  <link rel="import" href="/templates/ingameUi/ingameUi.html"/>
+  <link rel="import" href="/templates/ingameUiHeader/ingameUiHeader.html"/>
+  <link rel="stylesheet" href="./DH8D_Menu.css"/>
+  <script type="text/javascript" src="./DH8D_Menu.js"></script>
+</head>
+<body class="border-box">
+<ingamepanel-dh8dmenu>
+<ingame-ui id="DH8D_Menu" panel-id="PANEL_DH8D_MENU" class="ingameUiFrame panelInvisible" title="DH8D-fs" auto-inside="" resize="both" data-input-group="INGAME-UI">
+<div id="app" class="q-app">
+  <div class="q-head">
+    <div class="q-brand"><svg viewBox="0 0 64 64"><path d="M32 12a20 20 0 1 0 0 40 20 20 0 0 0 0-40zM36 36l17 17"/></svg><div><b>DH8D-fs</b><span id="conn">Waiting for the aircraft</span></div></div>
+    <div class="q-kpi"><div><span>ZFW</span><b id="k_zfw">-</b></div><div><span>TOW</span><b id="k_tow">-</b></div><div><span>CG</span><b id="k_cg">-</b></div><div><span>Trim</span><b id="k_trim">-</b></div></div>
+  </div>
+  <div class="q-tabs" id="tabs">
+    <button data-tab="load">Load</button><button data-tab="ac">Aircraft</button><button data-tab="dl">Data link</button><button data-tab="opt">Options</button><button data-tab="snd">Sound</button>
+  </div>
+  <div class="q-body">
+    <div id="offline" class="note warn">Load the DH8D-fs to use this panel.</div>
+    <div class="page" id="p_load"></div>
+    <div class="page" id="p_ac"></div>
+    <div class="page" id="p_dl"></div>
+    <div class="page" id="p_opt"></div>
+    <div class="page" id="p_snd"></div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+</ingame-ui>
+</ingamepanel-dh8dmenu>
+</body>
+</html>
