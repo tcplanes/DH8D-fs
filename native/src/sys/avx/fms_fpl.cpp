@@ -314,6 +314,49 @@ static bool proc_fix(const navdb::CifpLeg *l, const char *icao, const Wpt *prev,
   return find_wpt(l->fix, &la, &lo, l->region[0] ? l->region : nullptr, out);
 }
 
+// ---------------------------------------------------------------- RF legs
+// The nav data names the arc center by ident only, and one ident can be in use at two airports (ARC03 is a center for a procedure at
+// SKPS and another at SKSM). The waypoint index then gives back a point nowhere near the arc, so the resolved fix is only believed
+// when it sits one radius from the leg's fix. Otherwise the center is put one radius to the inside of the turn from the start fix,
+// square to the course flown into it; with no course to go by, the circle through both fixes gives two centers and the one whose
+// turn matches the coded arc length (the shorter way round when there is none) is taken.
+static bool rf_center(const navdb::CifpLeg *l, const Wpt &from, double crs_in, const Wpt &to, const Wpt *idx, bool have_idx, Wpt *c, double *r) {
+  const char dir = l->turn[0] ? l->turn[0] : 'R';
+  const double rad = has(l->arc_r) ? l->arc_r : (have_idx ? gc_dist(idx->lat, idx->lon, to.lat, to.lon) : NIL);
+  if (!has(rad) || rad < 0.05) return false;
+  const double tol = 0.5;   // NM; the index points are rounded and the arc fix can sit a bit beside the circle
+  if (have_idx && std::fabs(gc_dist(idx->lat, idx->lon, to.lat, to.lon) - rad) < tol) { *c = *idx; *r = rad; return true; }
+  Wpt f;
+  if (has(crs_in)) {
+    gc_dest(from.lat, from.lon, norm360(crs_in + (dir == 'R' ? 90 : -90)), rad, &f.lat, &f.lon);
+    if (std::fabs(gc_dist(f.lat, f.lon, to.lat, to.lon) - rad) < tol) {
+      f.id = l->center[0] ? l->center : "ARC"; f.kind = "COND"; f.region = l->center_region;
+      *c = f; *r = rad;
+      return true;
+    }
+  }
+  const double d = gc_dist(from.lat, from.lon, to.lat, to.lon);
+  const double exp_sw = has(l->dist) && l->dist > 0.05 ? l->dist / rad * R2D : NIL;   // arc length -> sweep, deg
+  if (d < 0.01 || d > 2 * rad - 0.01) return false;
+  Wpt mid;
+  const double brg = gc_brg(from.lat, from.lon, to.lat, to.lon);
+  gc_dest(from.lat, from.lon, brg, d / 2, &mid.lat, &mid.lon);
+  const double h = std::sqrt(rad * rad - d * d / 4);
+  bool ok = false; double best = 1e9;
+  for (int s = -1; s <= 1; s += 2) {
+    Wpt g;
+    gc_dest(mid.lat, mid.lon, norm360(brg + 90 * s), h, &g.lat, &g.lon);
+    const double bs = gc_brg(g.lat, g.lon, from.lat, from.lon), be = gc_brg(g.lat, g.lon, to.lat, to.lon);
+    const double sw = dir == 'R' ? norm360(be - bs) : norm360(bs - be);
+    const double err = has(exp_sw) ? std::fabs(sw - exp_sw) : (sw < 180 ? 0 : 180);
+    if (err < best) { best = err; f = g; ok = true; }
+  }
+  if (!ok || best > 30) return false;
+  f.id = l->center[0] ? l->center : "ARC"; f.kind = "COND"; f.region = l->center_region;
+  *c = f; *r = rad;
+  return true;
+}
+
 struct ProcCtx { const char *kind; const char *icao; const char *name; const Wpt *start; double elev; };
 // legs -> items (out, returns count)
 static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const ProcCtx &ctx, Item *items, int maxi) {
@@ -322,6 +365,7 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
   Wpt prev; if (ctx.start) prev = *ctx.start;
   double prev_alt = nz(ctx.elev);
   bool after_map = false;
+  double prev_crs = NAN;   // true course flown into the last fix (the RF leg after it is tangent to it)
   const char *kind = ctx.kind;
   auto add = [&](Item it) -> Item * {
     if (n >= maxi) return nullptr;
@@ -370,6 +414,8 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
     const navdb::CifpLeg *l = legs[li];
     const char *pt = l->pt;
     Wpt fixw; bool hf = proc_fix(l, ctx.icao, has_prev ? &prev : nullptr, &fixw);
+    const Wpt start = prev;                 // where the leg starts; add() moves prev on to this leg's fix
+    const bool has_start = has_prev;
     auto is = [&](const char *x) { return !std::strcmp(pt, x); };
     if (is("IF") || is("TF") || is("CF") || is("DF") || is("AF") || is("RF") || is("HA") || is("HF") || is("HM") || is("PI")) {
       if (!hf) continue;
@@ -386,12 +432,17 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
         if (!it) continue;
       }
       if (is("RF") && l->center[0]) {
-        Wpt c;
-        if (find_wpt(l->center, &fixw.lat, &fixw.lon, l->center_region[0] ? l->center_region : nullptr, &c)) {
-          it->arc.has = true; it->arc.c = c;
-          it->arc.r = has(l->arc_r) ? l->arc_r : gc_dist(c.lat, c.lon, fixw.lat, fixw.lon);
+        Wpt c, cc; double cr = 0;
+        const bool have_c = find_wpt(l->center, &fixw.lat, &fixw.lon, l->center_region[0] ? l->center_region : nullptr, &c);
+        // the center by ident can be the wrong one when two airports share it: check it against the radius, else work it out
+        if (has_start && rf_center(l, start, prev_crs, fixw, &c, have_c, &cc, &cr)) {
+          it->arc.has = true; it->arc.c = cc; it->arc.r = cr;
           it->arc.dir = l->turn[0] ? l->turn[0] : 'R';
-        }
+          if (!have_c) dlog(1, "RF %s: center %s not in the nav data, center from the leg geometry", fixw.id.c(), l->center);
+          else if (cc.lat != c.lat || cc.lon != c.lon)
+            dlog(1, "RF %s: center %s is %.1f NM from the fix for a %.1f NM radius, center from the leg geometry", fixw.id.c(), l->center,
+                 gc_dist(c.lat, c.lon, fixw.lat, fixw.lon), cr);
+        } else dlog(1, "RF %s: no center for the arc (%s), flown straight", fixw.id.c(), l->center);
       }
       if (is("AF") && l->nav[0] && lw && lw != it) {
         Wpt c;
@@ -439,6 +490,12 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
         it->map = true;
         if (n < maxi) { Item e; e.uid = new_uid(); e.t = IT_EOA; e.label = "*EOA*"; e.proc = "APP"; items[n++] = e; }
         after_map = true;
+      }
+      // course into this fix, for an RF leg starting here (the arc leaves tangentially)
+      if (!is("RF") && !is("AF") && !is("HA") && !is("HF") && !is("HM")) {
+        if (!has_start) prev_crs = NAN;
+        else if (is("CF") && has(l->crs)) prev_crs = norm360(l->crs + magvar_at(start.lat, start.lon));
+        else prev_crs = gc_brg(start.lat, start.lon, fixw.lat, fixw.lon);
       }
       if (has(l->alt1)) prev_alt = l->alt1;
     } else if (is("FA") || is("FC") || is("FD") || is("FM")) {
