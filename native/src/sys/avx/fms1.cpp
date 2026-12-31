@@ -118,6 +118,7 @@ static bool loaded = false, was_active = false;
 static void late_init() {
   loaded = true;
   load_saved();
+  ws_load();
   VN.tgt_vs = -SETTINGS.def_vs; VN.fpa = SETTINGS.def_fpa;
   dl_init();
   dlog(1, "FMS module started; show_fms=%d", (int)get(D_anim_show_fms));
@@ -208,6 +209,7 @@ static void init() {
   pages2_register_a(); pages2_register_b();
   tune_register(); pilot_register(); sw_register(); fms2_register();
   sw3000_register_a(); sw3000_register_b();
+  ws_register();
   mfd_init();
   g_view[0].clear(); g_view[1].clear();
 }

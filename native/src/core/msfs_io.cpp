@@ -15,6 +15,10 @@ typedef int FsIOFile;   // MSFS 2020: no fsIO API - package files are read with 
 #include <vector>
 #include "core_int.h"
 #include "sc_wasm.h"
+#include "../sys/clicks/clicks_state.h"
+
+extern "C" const char *dh8d_cdu_state(int unit);
+extern "C" const char *dh8d_ws_cfg();
 
 // package folder of the gauge files below html_ui/Pages/VCockpit/Instruments/ (dh8d-fs-native: DH8N, so both packages
 // can be installed side by side without their html_ui files overriding each other)
@@ -189,10 +193,47 @@ void mem_poll() {
 }  // namespace
 
 namespace plat {
+bool g_cdu_reg = false;
+void cdu_get(const char *buf, unsigned size, void *) {
+  int unit = 1;
+  if (buf && size) {
+    const char c = buf[0];
+    if (c == '2') unit = 2;
+  }
+  const char *state = dh8d_cdu_state(unit);
+  if (!state) return;
+  char out[4 + 256 + 2 * 11 * 24 * 3 + 64];
+  const int n = std::snprintf(out, sizeof out, "%d\n%s", unit, state);
+  if (n > 0 && n < (int)sizeof out) fsCommBusCall("DH8D_CDU_STATE", out, (unsigned)n + 1, FsCommBusBroadcast_JS);
+}
+void cdu_key(const char *buf, unsigned size, void *) {
+  if (!buf || size < 3) return;
+  char msg[24];
+  const unsigned n = size < sizeof msg - 1 ? size : (unsigned)sizeof msg - 1;
+  std::memcpy(msg, buf, n); msg[n] = 0;
+  int unit = 0; char name[12] = {};
+  if (std::sscanf(msg, "%d %11s", &unit, name) != 2) return;
+  dh8::clicks::fms_key_inject(unit, name);
+}
+void cdu_cfg(const char *, unsigned, void *) {
+  const char *cfg = dh8d_ws_cfg();
+  if (!cfg) return;
+  const unsigned n = (unsigned)std::strlen(cfg);
+  fsCommBusCall("DH8D_CDU_CFG_STATE", cfg, n + 1, FsCommBusBroadcast_JS);
+}
+void cdu_poll() {
+  if (g_cdu_reg) return;
+  g_cdu_reg = true;
+  fsCommBusRegister("DH8D_CDU_GET", cdu_get, nullptr);
+  fsCommBusRegister("DH8D_CDU_KEY", cdu_key, nullptr);
+  fsCommBusRegister("DH8D_CDU_CFG", cdu_cfg, nullptr);
+}
+
 void files_poll() {
   static const bool nofiles = flag("nofiles");
   mem_poll();
   cov_poll();
+  cdu_poll();
   if (!nofiles) for (int guard = 0; guard < 64 && f_step(); guard++) {}
 }
 }  // namespace plat

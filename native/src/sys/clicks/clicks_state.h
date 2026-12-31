@@ -74,6 +74,7 @@ void efb_set_pref_tablet(int t);
 struct FmsKey { int unit; int v1; char name[12]; };
 int fms_key_queue(const FmsKey **out);   // pending keys (oldest first)
 void fms_key_consume(int n);             // remove the first n
+void fms_key_inject(int unit, const char *name);   // same queue as a cockpit key; Web CDU and tests
 
 }  // namespace clicks
 }  // namespace dh8

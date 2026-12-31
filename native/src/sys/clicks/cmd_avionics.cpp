@@ -72,6 +72,20 @@ static void key_press(int unit, const char *name) {
   if (participant()) return;   // the host processes it (CrewSC relays the command)
   fms_press(unit, name, 0);
 }
+void fms_key_inject(int unit, const char *name) {
+  if (!name || !name[0]) return;
+  if (unit != 1 && unit != 2) return;
+  // Popup keys are not in KEYS[]; the cockpit sends them through fms_kbd.
+  if (strcmp(name, "slash") == 0 || strcmp(name, "dot") == 0 || strcmp(name, "minus") == 0) {
+    if (get(a_show_fms) != 4) return;
+    if (unit == 2 && !FMS2_ON) return;
+    if (participant()) return;
+    fms_press(unit, name, 0);
+    return;
+  }
+  if (key_index(name) < 0) return;
+  key_press(unit, name);
+}
 struct FmsKeyUd { int unit; int idx; const char *name; };
 static FmsKeyUd KUD[2][63];
 static FmsKeyUd KBD[2][3];

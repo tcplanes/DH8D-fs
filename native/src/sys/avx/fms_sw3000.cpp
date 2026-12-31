@@ -523,12 +523,13 @@ static int data_fields(const char *id, int op, const char *b, const char **err) 
 
 static void maint_build(View &v, int) {
   v.title = "MAINT";
-  PL(v, 3, "CONFIG"); PL(v, 7, "STATIC TEST"); PL(v, 9, "DYNAMIC TEST"); PL(v, 11, "S/W VERS");
+  PL(v, 3, "CONFIG"); PL(v, 5, "WEBSOCKETS"); PL(v, 7, "STATIC TEST"); PL(v, 9, "DYNAMIC TEST"); PL(v, 11, "S/W VERS");
   PR(v, 3, "MAINT LOG"); PR(v, 5, "CLEAR LOG"); PR(v, 7, "DIAG"); PR(v, 11, "RETURN");
 }
 static void maint_lsk(char s, int r, int) {
   if (s == 'L') {
     if (r == 1) goto_page("CONFIG");
+    else if (r == 2) goto_page("WEBSOCKETS");
     else if (r == 3) sw_static_test();
     else if (r == 4) flash(POS.on_ground ? "TEST PASSED" : "ON GROUND ONLY");
     else if (r == 5) goto_page("SWVERS");
