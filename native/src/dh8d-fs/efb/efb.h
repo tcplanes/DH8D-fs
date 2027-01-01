@@ -104,7 +104,6 @@ struct Settings {
   int yoke_wear = 1;
   int charts_night = 0;    // Charts view: 0 Day (default), 1 Night. Saved as charts_night.
   int sb_hide = 0;         // Accounts: 1 masks the SimBrief ID on the tablet. Saved as sb_hide.
-  int hop_hide = 0;        // Accounts: 1 masks the Hoppie logon code on the tablet. Saved as hop_hide.
   int fp_src = 1;          // Flight Planner: 0 Sim, 1 SimBrief (default). Saved as fp_src.
 };
 extern Settings SET;
@@ -488,6 +487,7 @@ void draw_systems();                 // Systems study app (efb_study*.cpp)
 void draw_calc();                    // Calculations app (efb_apps2.cpp)
 void draw_kneeboard();               // Kneeboard app (efb_apps2.cpp)
 void draw_charts();                  // Charts app (efb_charts.cpp, MSFS 2024 Charts API)
+void charts_context(NVGcontext *vg);  // the tablet's context, nullptr when it goes away
 void draw_thrcal();
 void draw_clcal();                   // its tab CONDITION LEVERS (efb_clcal.cpp)
 const char *clcal_status();

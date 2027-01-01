@@ -54,16 +54,15 @@ static const Opt kOpt[] = {
   /*24*/ {[]() -> double { return SET.clip_hide; }, [](double x) { SET.clip_hide = pick(x, 0, 1); }},
   /*25*/ {[]() -> double { return SET.hub_blk; }, [](double x) { SET.hub_blk = pick(x, 0, 1); }},
   /*26*/ {[]() -> double { return SET.fms_apu; }, [](double x) { SET.fms_apu = pick(x, 0, 1); }},
-  /*27*/ {[]() -> double { return SET.sb_hide; }, [](double x) { SET.sb_hide = pick(x, 0, 1); }},
 };
 constexpr int N_OPT = (int)(sizeof kOpt / sizeof *kOpt);
 
 // ---- status
 enum St { PAX, CARGO, FUEL, ZFW, TOW, LW, CG_Z, CG_T, CG_MIN, TRIM, WARN, L_ZFW, L_TOW, L_FUEL, L_PAX, L_CG, BRD, BRDP, REFU, TGT, JOB, JOBP, CAN, DOORS_M, GPU, CHK,
-          TUGS, TUGV, TUGD, GSX, GSX_B, GSX_D, GSX_R, GSX_P, LINK, UNREAD, FLT_A, FLT_B, SBID, OFPS, ORIG, DEST, O_BLK, O_PAX, O_ETE, UPL, ENG, PARKED, GPU_DC, GPU_AC, SL_USED, SL_CAN, SL_POS, SL_SAVE, FPS, SB0, SB1, SB2, SB3, SB4, SB5, RTE, N_ST };
+          TUGS, TUGV, TUGD, GSX, GSX_B, GSX_D, GSX_R, GSX_P, LINK, UNREAD, FLT_A, FLT_B, SBID, OFPS, ORIG, DEST, O_BLK, O_PAX, O_ETE, UPL, ENG, PARKED, GPU_DC, GPU_AC, SL_USED, SL_CAN, SL_POS, SL_SAVE, FPS, RTE, N_ST };
 static const char *const kSt[N_ST] = {
   "PAX", "CARGO", "FUEL", "ZFW", "TOW", "LW", "CG_Z", "CG_T", "CG_MIN", "TRIM", "WARN", "L_ZFW", "L_TOW", "L_FUEL", "L_PAX", "L_CG", "BRD", "BRDP", "REFU", "TGT", "JOB", "JOBP", "CAN", "DOORS", "GPU",
-  "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "SB0", "SB1", "SB2", "SB3", "SB4", "SB5", "RTE"};
+  "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "RTE"};
 static int l_cmd, l_arg, l_arg2, l_ack, l_ready, l_st[N_ST], l_opt[N_OPT];
 constexpr int NAME_P = (SLOT_NAME + 6) / 7;                                       // names of the saved states: 7 characters of 7 bit per variable
 static int l_nm[SLOT_N][NAME_P]; static double nm_sent[SLOT_N][NAME_P];
@@ -174,14 +173,6 @@ static void publish() {
   const char *cs = fms::DL.callsign.c(); s[FLT_A] = pack4(cs); s[FLT_B] = std::strlen(cs) > 4 ? pack4(cs + 4) : 0;
   s[SBID] = SET.sb_id[0] != 0; s[OFPS] = OFP_busy ? 1 : OFP_ok ? 2 : OFP_err[0] ? 3 : 0;
   s[FPS] = plan_sim() ? 0 : 1;
-  {
-    const int tl = (int)std::strlen(SET.sb_id);
-    for (int p = 0; p < 6; p++) {
-      double v = 0;
-      for (int j = 0; j < 7; j++) { const int at = p * 7 + j; v = v * 128 + (at < tl ? SET.sb_id[at] & 127 : 0); }
-      s[SB0 + p] = v;
-    }
-  }
   if (plan_sim()) {
     s[RTE] = route_have() ? 1 : 0;
     s[ORIG] = route_have() ? pack4(route_plan().orig) : 0;

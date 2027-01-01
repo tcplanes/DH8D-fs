@@ -586,19 +586,9 @@ static float st_accounts(float x, float y, float w) {
   y += 110 + hint(x, y + 90, w, "Used to download your latest SimBrief OFP (SimBrief app, and the FMS DATALINK when its own ID is empty). "
                                 "The Pilot ID is in your SimBrief account settings. Hide keeps it off the tablet for video.");
   const int ls = dh8::avx::fms::dl_link_state();
-  const char *hop = dh8::avx::fms::DL.logon.c();
   T(x, y + 14, "Hoppie logon code", 19, false, L, c.text2);
-  const bool hop_mask = SET.hop_hide && hop[0];
-  static char hop_view[48];
-  std::snprintf(hop_view, sizeof hop_view, "%s", hop);
-  field_t(x, y + 36, fw, "Hoppie logon code", hop_view, sizeof hop_view, "Not set", true,
-          "Enter or paste it in the simulator's toolbar: DH8D-fs > Data link, or on the FMS DATALINK page.", hop_mask);
-  if (hop[0] && tbtn(x + fw + 12, y + 36, 100, 44, hop_mask ? "Show" : "Hide", "hop:hide", false, false)) {
-    SET.hop_hide = hop_mask ? 0 : 1;
-    set_save();
-  }
-  T(x, y + 96, ls == 1 ? "Not set" : ls == 0 ? "Data link off" : ls == 5 ? "Set, no answer from the network" : "Set", 22, true, L, ls >= 2 && ls <= 4 ? c.green : ls == 0 ? c.text : c.amber);
-  return y + 128 + hint(x, y + 112, w, "Enter or paste it in the simulator's toolbar at the top of the screen: DH8D-fs > Data link. You can also type it on the FMS DATALINK page. Hide keeps the code off the tablet for video.");
+  T(x, y + 48, ls == 1 ? "Not set" : ls == 0 ? "Data link off" : ls == 5 ? "Set, no answer from the network" : "Set", 22, true, L, ls >= 2 && ls <= 4 ? c.green : ls == 0 ? c.text : c.amber);
+  return y + 90 + hint(x, y + 74, w, "Enter or paste it in the simulator's toolbar at the top of the screen: DH8D-fs > Data link. You can also type it on the FMS DATALINK page.");
 }
 static float st_about(float x, float y, float w) {
   const SP &c = sp();

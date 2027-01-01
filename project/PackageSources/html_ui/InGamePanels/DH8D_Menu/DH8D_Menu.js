@@ -44,9 +44,9 @@
 
   // ---- status
   var KEYS = ["READY", "PAX", "CARGO", "FUEL", "ZFW", "TOW", "LW", "CG_T", "CG_MIN", "TRIM", "WARN", "L_ZFW", "L_TOW", "L_FUEL", "L_PAX", "L_CG", "BRD", "BRDP", "REFU", "TGT", "JOB", "JOBP", "CAN",
-              "DOORS", "GPU", "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "SB0", "SB1", "SB2", "SB3", "SB4", "SB5", "RTE"];
+              "DOORS", "GPU", "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "RTE"];
   var N_SLOT = 6, N_NAME = 4, SN = [];
-  var N_OPT = 28, S = { READY: 0 }, O = [];
+  var N_OPT = 27, S = { READY: 0 }, O = [];
   function unpack(v) { var r = ""; v = Math.round(v); for (var k = 0; k < 4; k++) { var d = v % 37; v = Math.floor(v / 37); if (d) r = (d < 11 ? String(d - 1) : String.fromCharCode(54 + d)) + r; } return r; }
   function name7(v) { var r = ""; v = Math.round(v); for (var k = 0; k < 7; k++) { var d = v % 128; v = Math.floor(v / 128); if (d > 31) r = String.fromCharCode(d) + r; } return r; }
   function bit(m, k) { return Math.floor(m / Math.pow(2, k)) % 2 === 1; }
@@ -194,15 +194,7 @@
     cls("rte_sync", "hidden", !(O[10] > 0.5));
     cls("rte_split", "hidden", O[10] > 0.5);
     ["b_rte0", "b_rte1", "b_rte2"].forEach(function (b) { cls(b, "dis", !rte); });
-    var sb = ""; for (var sp = 0; sp < 6; sp++) sb += name7(S["SB" + sp]);
-    var sbField = $("f_sb"), sbShow = document.querySelector('[data-act="show:f_sb"]');
-    if (sbField && document.activeElement !== sbField && sbField.value !== sb) sbField.value = sb;
-    if (sbField && sbShow) {
-      var hide = O[27] > 0.5 && sb;
-      sbField.type = hide ? "password" : "text";
-      sbShow.textContent = hide ? "Show" : "Hide";
-    }
-    set("d_sb", !sb ? "Not set." : O[27] > 0.5 ? "Hidden." : "Saved.");
+    set("d_sb", S.SBID ? "Saved." : "Not set.");
     var ofp = Math.round(S.OFP), h = Math.floor(S.O_ETE / 3600), m = Math.round((S.O_ETE % 3600) / 60);
     set("d_ofp", ofp === 1 ? "Loading\u2026" : ofp === 2 ? unpack(S.ORIG) + " to " + unpack(S.DEST) + ", " + Math.round(S.O_PAX) + " passengers, block fuel " + wt(S.O_BLK) + (S.O_ETE ? ", " + h + " h " + (m < 10 ? "0" : "") + m : "") : ofp === 3 ? "Could not be loaded. Check the ID and the connection." : "None loaded.");
     ["b_ofpn", "b_ofpl", "b_ofpp", "b_up0", "b_up1", "b_up2"].forEach(function (b) { cls(b, "dis", ofp !== 2); });
@@ -252,9 +244,7 @@
       case "ofpperf": cmd(C.OFP_PERF); toast("Performance page filled in"); break;
       case "upl": cmd(C.UPLINK, q[1]); break;
       case "rteimp": cmd(C.IMPORT); break;
-      case "show":
-        if (q[1] === "f_sb") { O[27] = O[27] > 0.5 ? 0 : 1; cmd(C.OPT, O[27], 27); quiet(); show(); break; }
-        var i = $(q[1]), hid = i.type === "password"; i.type = hid ? "text" : "password"; b.textContent = hid ? "Hide" : "Show"; break;
+      case "show": var i = $(q[1]), hid = i.type === "password"; i.type = hid ? "text" : "password"; b.textContent = hid ? "Hide" : "Show"; break;
       case "save": save(q[1]); break;
       default:
         var s = SLIDER[a.slice(1)]; if (s) move(a.slice(1), s.v + (a.charAt(0) === "+" ? s.step : -s.step), true);

@@ -216,7 +216,7 @@ void draw_load() {
   y += 56;
   const bool ofp = !plan_sim();
   if (button(64, y, 320, 80, "From OFP", B_NORMAL, ofp && OFP_ok)) ofp_to_load();
-  if (button(416, y, 320, 80, "Fuel target -> Ground", B_GHOST, ofp, 26)) { FUEL_TGT = PLAN.fuel; toast(T_INFO, "Refuel target %s", wfmt(FUEL_TGT)); }
+  if (button(416, y, 320, 80, "Fuel target -> Ground", B_GHOST, true, 26)) { FUEL_TGT = PLAN.fuel; toast(T_INFO, "Refuel target %s", wfmt(FUEL_TGT)); }
   y += 100;
   const bool gnd = stopped_on_ground();
   if (button(64, y, 320, 90, "Load now", B_ACCENT, gnd && !lb_boarding())) lb_load_now();

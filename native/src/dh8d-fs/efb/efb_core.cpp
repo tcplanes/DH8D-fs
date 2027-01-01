@@ -150,10 +150,10 @@ static const char *kCfg = "dh8d_efb.cfg";
 int settings_text(char *b, int n) {
   const int k = std::snprintf(b, n, "sb_id=%s\nunits_lb=%d\nload_state=%d\ndark=%d\nbright=%.2f\npax_kg=%d\nbag_kg=%d\nrnd_fail=%d\nwt_var=%d\nbaro_in=%d\n"
                        "yoke_hide1=%d\nyoke_hide2=%d\nbright_auto=%d\nwall=%d\naccent=%d\nvol_all=%.2f\nvol_eng=%.2f\nvol_env=%.2f\n"
-                       "sync_baro=%d\nsync_lights=%d\nrnd_excl=%d\nrnd_multi=%d\nfail_instr=%d\nfail_escal=%d\nfd_single=%d\nbright_sel=%d\nsteep=%d\nplate=%d\nhood_placard=%d\nspd_card=%d\nsync_mins=%d\nyoke_wear=%d\ncab_always=%d\ncab_enable=%d\ncab_cover=%d\ncab_pack=%s\nmtop=%d\ncharts_night=%d\nsb_hide=%d\nhop_hide=%d\n",
+                       "sync_baro=%d\nsync_lights=%d\nrnd_excl=%d\nrnd_multi=%d\nfail_instr=%d\nfail_escal=%d\nfd_single=%d\nbright_sel=%d\nsteep=%d\nplate=%d\nhood_placard=%d\nspd_card=%d\nsync_mins=%d\nyoke_wear=%d\ncab_always=%d\ncab_enable=%d\ncab_cover=%d\ncab_pack=%s\nmtop=%d\ncharts_night=%d\nsb_hide=%d\n",
                        SET.sb_id, SET.units_lb, SET.def_state, SET.dark, SET.bright, SET.pax_kg, SET.bag_kg, SET.rnd_fail, SET.wt_var, SET.baro_in,
                        SET.yoke_hide[0], SET.yoke_hide[1], SET.bright_auto, SET.wallpaper, SET.accent, SET.vol_all, SET.vol_eng, SET.vol_env,
-                       SET.sync_baro, SET.sync_lights, SET.rnd_excl, SET.rnd_multi, SET.fail_instr, SET.fail_escal, SET.fd_single, SET.bright_auto, SET.steep, SET.plate, SET.spd_hide ? 0 : 1, SET.card_hide ? 0 : 1, SET.sync_mins, SET.yoke_wear, SET.cab_always, SET.cab_enable, SET.cab_cover, SET.cab_pack, SET.mtop, SET.charts_night, SET.sb_hide, SET.hop_hide);
+                       SET.sync_baro, SET.sync_lights, SET.rnd_excl, SET.rnd_multi, SET.fail_instr, SET.fail_escal, SET.fd_single, SET.bright_auto, SET.steep, SET.plate, SET.spd_hide ? 0 : 1, SET.card_hide ? 0 : 1, SET.sync_mins, SET.yoke_wear, SET.cab_always, SET.cab_enable, SET.cab_cover, SET.cab_pack, SET.mtop, SET.charts_night, SET.sb_hide);
   if (k < 0 || k >= n) return k;
   const int p = k + std::snprintf(b + k, n - k, "fp_src=%d\n", SET.fp_src);
   if (p >= n) return p;
@@ -220,7 +220,6 @@ int settings_line(char *l) {
     else if (!std::strcmp(l, "charts_src")) {}   // older file: Charts is LIDO only
     else if (!std::strcmp(l, "charts_night")) SET.charts_night = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "sb_hide")) SET.sb_hide = std::atoi(e) ? 1 : 0;
-    else if (!std::strcmp(l, "hop_hide")) SET.hop_hide = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "fp_src")) SET.fp_src = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "steep")) SET.steep = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "plate")) { SET.plate = std::atoi(e); if (SET.plate < 0 || SET.plate > 2) SET.plate = 0; }

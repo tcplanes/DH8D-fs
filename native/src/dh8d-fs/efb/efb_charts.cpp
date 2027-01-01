@@ -57,7 +57,7 @@ static float g_ldy = 0;
 static int g_ls0 = 0;
 static int g_lpress = -1;
 static unsigned g_seq = 1;
-static unsigned g_index_seq = 0, g_pages_seq = 0, g_image_seq = 0;
+static unsigned g_index_seq = 0, g_pages_seq = 0, g_image_seq = 0, g_context_seq = 0;
 static bool g_index_busy = false, g_pages_busy = false, g_image_busy = false;
 static bool g_want_index = false, g_want_pages = false, g_want_image = false;
 static char g_index_apt[8] = "";
@@ -95,7 +95,8 @@ static void set_status(const char *s) { std::snprintf(g_status, sizeof g_status,
 
 static bool sane_count(int n, int cap) { return n >= 0 && n <= cap; }
 
-static NVGcontext *vg() { return dh8::g::vg(); }
+static NVGcontext *g_tablet = nullptr;   // the tablet's own context: answers of the simulator arrive outside its draw call, when another display was drawn last
+static NVGcontext *vg() { return g_tablet; }
 
 static FsContext gauge_ctx() {
   NVGcontext *v = vg();
@@ -682,6 +683,7 @@ static void on_pages(FsChartError error, FsChartPages *pages, void *user) {
 
 static void on_image(FsChartError error, int pageImageId, void *user) {
   const unsigned seq = seq_of(user);
+  if (seq <= g_context_seq) return;   // asked for by a context that is gone: its picture went with it
   g_image_busy = false;
   if (seq != g_image_seq) {
     if (pageImageId > 0 && pageImageId != g_img && !gone_image(pageImageId)) retire_image(pageImageId);
@@ -902,6 +904,19 @@ bool charts_available() {
   return false;
 #else
   return true;
+#endif
+}
+
+void charts_context(NVGcontext *vg) {
+#ifndef DH8_MSFS2020
+  if (vg == g_tablet) return;
+  g_tablet = vg;
+  g_img = -1; g_img_w = g_img_h = 0; g_ndead = g_ngone = 0;   // pictures live in the context they were made in
+  g_context_seq = g_image_seq = ++g_seq;
+  g_image_busy = g_want_image = false;
+  if (vg && g_pages && (g_st == ST_VIEW || g_st == ST_IMAGE)) request_image();
+#else
+  (void)vg;
 #endif
 }
 

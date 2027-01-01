@@ -88,6 +88,7 @@ static void gfx_draw(int gauge, GfxCtx ctx, void *dd) {
 static void gfx_kill(int gauge, GfxCtx) {
   if (gauge < 0 || gauge >= GAUGES || !gCtx[gauge].vg) return;
   dh8::mapview::kill_slot(gauge, gCtx[gauge].vg);
+  if (gauge == EFB) dh8d::efb::charts_context(nullptr);
   g::forget_slot(gauge);
   nvgDeleteInternal(gCtx[gauge].vg);
   gCtx[gauge].vg = nullptr;
