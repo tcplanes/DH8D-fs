@@ -754,6 +754,10 @@ void js_silent() { g_jsOff = now_s() + 60; }
 bool js_ident(const std::string &id) { if (id.empty() || id.size() > 7) return false; for (char c : id) if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false; return true; }
 void js_ask(const std::string &q) { g_jsReply.erase(q); fsCommBusCall("DH8D_NAVQ", q.c_str(), (unsigned)q.size() + 1, FsCommBusBroadcast_JS); }
 void js_reply(const char *buf, unsigned size, void *) {
+  if (buf && size > 3 && buf[0] == 'M' && buf[1] == '|') {   // rows of the magnetic variation
+    if (navdb::add_mag_rows(std::string(buf, strnlen(buf, size)).c_str())) log("native: magnetic variation of the whole world ready (%.1f s)", now_s());
+    return;
+  }
   if (!buf || size < 3 || buf[0] != 'R' || buf[1] != '|') return;
   std::string s(buf, strnlen(buf, size));
   size_t e = s.find('\n');
@@ -764,8 +768,10 @@ void js_reply(const char *buf, unsigned size, void *) {
   if (g_jsReply.size() > 512) g_jsReply.clear();
   g_jsReply[id] = s; g_jsOff = 0;
 }
-// asks the page whether it is there: every 2 s for a minute, then every 10 s
+// asks the page whether it is there: every 2 s for a minute, then every 10 s; then once for the magnetic variation, again when it is not complete
+double g_magT = -1e9; int g_magN = 0;
 void js_ping() {
+  if (g_jsUp && !navdb::mag_grid_ready() && g_magN < 10 && now_s() - g_magT > 15) { g_magT = now_s(); g_magN++; js_ask("+"); }
   if (g_jsUp || now_s() - g_jsPing < (g_jsPings < 30 ? 2 : 10)) return;
   g_jsPing = now_s(); g_jsPings++; js_ask("-");
 }

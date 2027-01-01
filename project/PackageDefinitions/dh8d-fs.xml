@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<AssetPackage Name="dh8d-fs" Version="0.6.24">
+<AssetPackage Name="dh8d-fs" Version="0.6.25">
     <PackageOrderHint>CUSTOM_SIMOBJECTS</PackageOrderHint>
     <ItemSettings>
         <ContentType>AIRCRAFT</ContentType>

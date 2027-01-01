@@ -24,6 +24,7 @@ void fpl_changed(const char *reason) {
 static int MV_SIGN = 0;
 double magvar_at(double lat, double lon) {
   double v0;
+  if (navdb::mag_grid_ready()) return !has(SETTINGS.man_var) && navdb::magvar(lat, lon, &v0) ? v0 : POS.magvar;   // the simulator's own values; a variation set by hand counts everywhere
   if (!MV_SIGN && POS.valid && std::fabs(POS.magvar_auto) > 1 && navdb::magvar(POS.lat, POS.lon, &v0) && std::fabs(v0) > 0.5) {
     MV_SIGN = (v0 * POS.magvar_auto > 0) ? 1 : -1;
     dlog(1, "magvar: sim model %.1f vs aircraft %.1f -> sign %d", v0, POS.magvar_auto, MV_SIGN);

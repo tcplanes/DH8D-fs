@@ -965,7 +965,41 @@ CifpRwy *cifp_rwy(const Cifp *P, const char *id) {
 }
 
 // ------------------------------------------------------------------ magvar / rsbn
+// grid of the simulator: 91 rows from 90 S to 90 N, 180 columns from 180 W, tenths of a degree, east positive
+static std::vector<short> MG; static bool mgRow[91]; static int mgN = 0;
+bool mag_grid_ready() { return mgN == 91; }
+bool add_mag_rows(const char *txt) {
+  if (!txt || txt[0] != 'M' || txt[1] != '|' || mgN == 91) return false;
+  char *e = nullptr; long k = strtol(txt + 2, &e, 10);
+  if (e == txt + 2 || *e != '|') return false;
+  if (MG.empty()) MG.assign(91 * 180, 0);
+  for (const char *p = e + 1; *p && k >= 0 && k < 91; k++) {
+    short row[180]; int n = 0;
+    for (; n < 180; n++) {
+      const long v = strtol(p, &e, 10);
+      if (e == p || v < -1800 || v > 1800) return false;
+      row[n] = (short)v; p = e;
+      if (*p == ',') p++; else { n++; break; }
+    }
+    if (n != 180 || (*p && *p != ';')) return false;
+    std::copy(row, row + 180, MG.begin() + k * 180);
+    if (!mgRow[k]) { mgRow[k] = true; mgN++; }
+    if (*p == ';') p++;
+  }
+  return mgN == 91;
+}
+static bool grid_var(double lat, double lon, double *var) {
+  if (mgN != 91 || !std::isfinite(lat) || !std::isfinite(lon)) return false;
+  const double y = (std::min(90.0, std::max(-90.0, lat)) + 90) / 2; double x = std::fmod(lon + 180, 360); if (x < 0) x += 360; x /= 2;
+  const int r = std::min(89, (int)y), c = std::min(179, (int)x), c1 = (c + 1) % 180; const double fy = y - r, fx = x - c;
+  const double v0 = MG[r * 180 + c] * 0.1;
+  auto d = [v0](int i) { double q = MG[i] * 0.1 - v0; return q > 180 ? q - 360 : q < -180 ? q + 360 : q; };   // near the magnetic poles the values pass 180
+  double v = v0 + (d(r * 180 + c1) * fx) * (1 - fy) + (d((r + 1) * 180 + c) * (1 - fx) + d((r + 1) * 180 + c1) * fx) * fy;
+  *var = v > 180 ? v - 360 : v < -180 ? v + 360 : v;
+  return true;
+}
 bool magvar(double lat, double lon, double *var) {
+  if (grid_var(lat, lon, var)) return true;
   if (!magLoaded) return false;
   if (lat > 89) lat = 89; else if (lat < -89) lat = -89;
   int la0 = (int)std::floor(lat), lo0 = (int)(std::floor(lon / 5) * 5);

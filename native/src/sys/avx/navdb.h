@@ -123,6 +123,8 @@ int awy_version();                                                             /
 
 // ---- aircraft files ----
 bool magvar(double lat, double lon, double *var);   // false when mag_dec.dat missing
+bool add_mag_rows(const char *txt);                 // "M|<row>|v,v,...;..." from the simulator: every 2 degrees, tenths, east +; true = the grid has just become complete
+bool mag_grid_ready();
 struct Rsbn { int chan; char name[40]; char id[4]; double freq, lat, lon, elev; };
 int rsbn_count();
 const Rsbn *rsbn(int i);

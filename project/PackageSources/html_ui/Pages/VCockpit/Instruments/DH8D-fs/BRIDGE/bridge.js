@@ -77,8 +77,26 @@
     const fs = await Promise.all(hit.map(i => load(i, 3000)));
     answer(hit.map((i, k) => line(i, fs[k])));
   }
+  // magnetic variation of the whole world from the simulator, every 2 degrees, tenths of a degree, east positive: question "+",
+  // answers "M|<row>|<180 values from 180 W to 178 E>;<next row>;...", row 0 = 90 S, row 90 = 90 N
+  function variation() {
+    if (typeof Facilities === 'undefined' || typeof Facilities.getMagVar !== 'function') return;
+    let k = 0;
+    const part = () => {
+      const k0 = k, rows = [];
+      for (; k <= 90 && k < k0 + 13; k++) {
+        const la = Math.max(-89, Math.min(89, k * 2 - 90)), r = [];
+        for (let lo = -180; lo < 180; lo += 2) { const v = Number(Facilities.getMagVar(la, lo)); if (!isFinite(v)) return; r.push(Math.round((((v % 360) + 540) % 360 - 180) * 10)); }
+        rows.push(r.join(','));
+      }
+      bus.callWasm('DH8D_NAVR', 'M|' + k0 + '|' + rows.join(';'));
+      if (k <= 90) setTimeout(part, 40);
+    };
+    part();
+  }
   function find(msg) {
     const q = text(String(msg)).trim().toUpperCase();
+    if (q === '+') { try { variation(); } catch (e) { /* no answer: the module goes on with the variation at the aircraft */ } return; }
     // the listener needs a moment after it is registered
     const f = q === '-' ? () => bus.callWasm('DH8D_NAVR', 'R|-') : () => search(q);   // "-": is the search there?
     try { facility(() => { const w = facT + 2000 - Date.now(); if (w > 0) setTimeout(f, w); else f(); }); } catch (e) { /* no answer: the module goes on without it */ }
