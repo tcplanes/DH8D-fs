@@ -132,7 +132,7 @@ void sw_reset_all() {
   Fueld &f = FUELD;
   f.bow = DH8D_BOW_DEF; f.pax = 0; f.pax_wt = DH8D_PAXWT_DEF; f.cargo = 0; f.alt_f = 0; f.hold_f = 0; f.extra = 0;
   f.init = false; f.start_fob = NIL; f.zulu_off = 0; for (double &x : f.ff_man) x = NIL;
-  PERF.fob_off = 0; PERF.fob_air = false;
+  PERF.fob_off = 0; PERF.fob_air = false; f.fob_man = NIL;
   XT.tcomp.on = false;
   XT.nrdr = 0;
   CUR->nmsgs = 0; PERF.dbchk = false;
