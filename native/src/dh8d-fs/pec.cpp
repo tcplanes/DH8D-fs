@@ -7,6 +7,7 @@
 // lever range is only used by the overspeed governor after a PEC / PCU fault. A slow integrator trims the lever so the
 // governed Np lands on the exact target.
 #include "cb.h"
+#include "keep.h"
 #include "sys.h"
 #include "dh8d.h"
 #include "pwr.h"
@@ -17,6 +18,8 @@ namespace dh8d { double np_ramp[2] = {0, 0}; }   // governor target on its way d
 namespace dh8d { void lamp2(Ctl c, double v); }   // sys.h: lower legend of a two-legend switchlight
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static int np_lat_cl[2] = {4, 4};
 
 static int lv_alt[2] = {-1, -1}, lv_rdcnp = -1, lv_pub[5], lv_fail[2] = {-1, -1}, lv_caut[2] = {-1, -1};
 static int lv_ovs[2] = {-1, -1}, lv_uft[2] = {-1, -1}, lv_x[5];
@@ -258,7 +261,7 @@ static void update() {
     else if (PW.rdc_np_armed && tgt > 900 && !PW.pec_fault[i]) tgt = 900;   // on the way to 1020 the propellers do not speed up first
     // power lever past the RATING detent (emergency power): the PEC goes to 1020 rpm whatever the condition lever says and stays there after the lever is
     // back at the detent or below, until the condition lever has been moved to another setting
-    static int lat_cl[2] = {4, 4};
+    int (&lat_cl)[2] = np_lat_cl;
     const int cl_set = (int)std::lround(en.cl[i]);
     if (PW.zone[i] == Z_OVER && tgt > 0 && !PW.pec_fault[i]) { PW.np_lat[i] = cl_set < 4; lat_cl[i] = cl_set; tgt = 1020; }
     else if (PW.np_lat[i] && (cl_set != lat_cl[i] || PW.pec_fault[i] || !en.running[i])) PW.np_lat[i] = false;
@@ -388,6 +391,14 @@ static void update() {
   lvs(lv_pub[2], PW.af_arm); lvs(lv_pub[3], PW.af_trig[0] ? 1 : PW.af_trig[1] ? 2 : 0);
   lvs(lv_pub[4], PW.rdc_np_ldg ? 2 : PW.rdc_np_armed ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(pec) {
+  KEEP(np_lat_cl);
+  KEEP(PW.np_tgt, PW.pec_fault, PW.rdc_np_ldg, PW.rdc_np_armed, PW.rdc_np_msg, PW.af_select, PW.af_arm, PW.af_trig, PW.alt_fthr, PW.feather_cmd, PW.np_lat, PW.prop_ovspd, PW.unsched, PW.aupc);
+  KEEP(osg_pec, trim, prev_alt, prev_rdc, rdc_arm_t, alt_run_t, alt_drift, prev_af_sel, up_low, us_t, us_gov, us_pl, us_hold, up_arm, cl_prev_p);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

@@ -16,6 +16,7 @@
 //  - Standby COM panel: mode OFF / ON / TEST (squelch open), own preset, transfer key: short = swap, held 2 s = no preset, the knobs
 //    set the active frequency (again 2 s = preset back), held 7 s = 121.500; while ON it tunes VHF1 (the ARCDUs show SBY CTL).
 #include "dh8d.h"
+#include "keep.h"
 #include "dh8d_radio.h"
 #include "fms_radio.h"
 #include "nav.h"
@@ -89,6 +90,19 @@ static unsigned bcd32(unsigned v) {   // decimal digits in nibbles
   unsigned r = 0, sh = 0;
   while (v && sh < 32) { r |= (v % 10) << sh; v /= 10; sh += 4; }
   return r;
+}
+static double adf_want[2], adf_t[2];
+static int adf_try[2];
+static void adf_send(int r) { kev(r ? "ADF2_COMPLETE_SET" : "ADF_COMPLETE_SET", bcd32((unsigned)std::lround(adf_want[r] * 10))); adf_t[r] = now(); }
+void rad_set_adf(int r, double hz) { if (r < 0 || r > 1 || hz < 1e5) return; adf_want[r] = std::round(hz / 100) * 100; adf_try[r] = 0; adf_send(r); }
+static void adf_step() {
+  for (int r = 0; r < 2; r++) {
+    if (adf_want[r] <= 0) continue;
+    if (std::fabs(a_adf[r].get() - adf_want[r]) < 60) { adf_want[r] = 0; continue; }
+    if (now() - adf_t[r] < 1) continue;
+    if (++adf_try[r] < 4) adf_send(r);
+    else { dh8::log("dh8d: ADF %d stays on %.1f kHz, %.1f kHz not accepted", r + 1, a_adf[r].get() / 1000, adf_want[r] / 1000); adf_want[r] = 0; }
+  }
 }
 static double com_name_hz(int c, double hz) {   // read-back (maybe a real 8.33 frequency) -> channel name (Hz)
   if (c > 1) return std::round(hz / 1000) * 1000;
@@ -165,7 +179,7 @@ void rad_swap(int sec) {
     RV.fms_tune[n] = false;   // a frequency set by hand ends the FMS tuning of this receiver (back: FMS TUNE on its page, or the mode selector to FMS)
   } else if (a >= 0) {
     const double act = a_adf[a].get();
-    kev(a ? "ADF2_COMPLETE_SET" : "ADF_COMPLETE_SET", bcd32((unsigned)std::lround(sby[sec])));
+    rad_set_adf(a, sby[sec]);
     if (act > 0) sby[sec] = act;
   }
 }
@@ -173,7 +187,7 @@ void rad_swap(int sec) {
 void rad_defaults() {   // once per start; a saved panel (efb panel restore) comes later and wins, the standby lines stay
   kev("COM_RADIO_SET_HZ", 122800000); kev("COM2_RADIO_SET_HZ", 121500000);
   kev("NAV1_RADIO_SET_HZ", 110300000); kev("NAV2_RADIO_SET_HZ", 110300000);
-  kev("ADF_COMPLETE_SET", bcd32(400000)); kev("ADF2_COMPLETE_SET", bcd32(400000));
+  rad_set_adf(0, 400000); rad_set_adf(1, 400000);
   dh8::log("dh8d: default radios - VHF1 122.800, VHF2 121.500, ILS1 / 2 110.30, ADF1 / 2 400");
 }
 
@@ -186,6 +200,7 @@ static dh8::SimH h_sel1, h_sel2, h_out;
 static void update() {
   const bool pwr = S.el.dc_any();
   const double tnow = now();
+  adf_step();
   // read MSFS, adopt standby changes made outside (hardware / tools)
   for (int c = 0; c < 3; c++) {
     const int sec = c == 0 ? RS_VHF1 : c == 1 ? RS_VHF2 : RS_VHF3;
@@ -370,7 +385,7 @@ void frad_set(int sec, double v) {
   const int c = com_ix(sec), n = nav_ix(sec), a = adf_ix(sec);
   if (c >= 0) kev(COM_ACT_EV[c], v);
   else if (n >= 0) { kev(n ? "NAV2_RADIO_SET_HZ" : "NAV1_RADIO_SET_HZ", v); RV.fms_tune[n] = false; }   // chosen by hand: no automatic tuning until AUTO again
-  else if (a >= 0) kev(a ? "ADF2_COMPLETE_SET" : "ADF_COMPLETE_SET", bcd32((unsigned)std::lround(v)));
+  else if (a >= 0) rad_set_adf(a, v);
   else if (sec == RS_ATC) { const int keep = RV.xpdr_sby; RV.xpdr_sby = (int)v; xpdr_swap(); RV.xpdr_sby = keep; }
   dh8::g::cache_touch();
 }
@@ -450,6 +465,14 @@ static void init() {
   h_sel2 = dh8::sim_h("sim/cockpit2/radios/actuators/audio_selection_com2");
   h_out = dh8::sim_h("sim/cockpit/switches/audio_panel_out");
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(radios) {
+  KEEP(sby, RV.chan_mode, RV.chan_idx, RV.vol, RV.vol_on, RV.call_aux, RV.mkr_hi, RV.adf_mode, RV.fms_tune, RV.adf_bfo, RV.adf_half);
+  KEEP(RV.xpdr, RV.xpdr_mode, RV.tcas_range, RV.xpdr_sby, RV.atc_unit, RV.xpdr_on, RV.alt_src, RV.atc_res, RV.tcas_mode, RV.tcas_abs, RV.tcas_abs_t, RV.tcas_vert, RV.scom_mode, RV.scom_s, RV.scom_direct);
+  for (int i = 0; i < 2; i++) { RadioUnit &u = RV.u[i]; char n[8]; std::snprintf(n, sizeof n, "unit%d", i + 1); k.block(n, &u, sizeof u); }
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

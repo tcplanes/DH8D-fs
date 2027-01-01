@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "ahrs.h"
 #include "sys.h"
 #include "cb.h"
@@ -80,6 +81,10 @@ static void update() {
   for (int k = 0; k < E_N; k++) { mis_t[k] = std::fabs(d[k]) > (k == E_ALT ? z_lim : kLim[k]) ? mis_t[k] + t : 0; SX.sens_mis[k] = mis_t[k] > kHold[k]; }
   { static double sp_t = 0; sp_t = std::fabs(d[E_IAS]) > 17 ? sp_t + t : 0; SX.ias_split = sp_t > kHold[E_IAS]; }   // the message comes at 10 kt, the flight control computers give up at 17 kt
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(airdata) { KEEP(was, err, mis_t); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

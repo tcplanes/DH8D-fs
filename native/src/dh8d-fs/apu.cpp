@@ -9,10 +9,15 @@
 #include <cstdio>
 #include <initializer_list>
 #include "cb.h"
+#include "keep.h"
 #include "coldsoak.h"
 #include "sys.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double fuel_air = 0; static double fuel_surge_t = 0; static double apu_run_t = 0;
+double g_ff_apu = 0;   // for the FMS fuel page (fms1.cpp)
+int g_fms_apu = 0;     // APU line on FUEL 5/5: option of the tablet (efb_core.cpp), off by default
 
 Apu SA;
 static int lv_snd_apu = -1, lv_snd_apu_start = -1, lv_valve = -1, lv_oht = -1, lv_blhot = -1, lv_nostart = -1;
@@ -181,7 +186,7 @@ static void update() {
   if (SA.state != 3) { apu_rest = std::fmax(0, apu_rest - t); if (apu_rest <= 0 && apu_tries >= 2) apu_tries = 0; }
   // Left tank at 454 kg or less: the auxiliary pump in the collector bay is not covered all the time, air gets into the line to the APU, the APU surges
   // and shuts down. The less fuel the sooner (our own values: 2 min with a nearly empty tank, 18 min at 400 kg; it surges for 12 s before it stops).
-  static double air_in = 0, surge_t = 0;
+  double &air_in = fuel_air; double &surge_t = fuel_surge_t;
   if (SA.state != 4) air_in = surge_t = 0;
   else if (S.fu.tank_kg[0] >= 454) { air_in = std::fmax(0, air_in - t / 30); surge_t = 0; }
   else { air_in += t * (454 - S.fu.tank_kg[0]) / 454 / 120; surge_t = air_in >= 1 ? surge_t + t : 0; }
@@ -251,7 +256,7 @@ static void update() {
   rpm_s = rpm;
   en.apu_egt = egt_s;
   en.apu_run = SA.state == 4;
-  static double run_t = 0;
+  double &run_t = apu_run_t;
   run_t = en.apu_run ? run_t + t : 0;
   SA.gen_avail = en.apu_run && run_t > 2;
   en.apu_gen = S.el.apu_gen_on;
@@ -264,6 +269,7 @@ static void update() {
   // fuel flow at 100 %: 54 kg/h with the generator, 108 kg/h with bleed air at 15 C, less on a hot day
   const double ap_ff = S.ai.apu_bleed_open ? 108 - 0.42 * (S.oat - 15) : 46 - 0.08 * (S.oat - 15) + (S.el.apu_gen_on ? std::fmin(8.0, S.el.a_apu_gen * 0.0145) : 0);
   S.fu.apu_kg_h = rpm > 10 && SA.fuel_valve ? ap_ff * clamp(0.3 + 0.7 * rpm / 100, 0, 1) : 0;
+  g_ff_apu = S.fu.apu_kg_h;
   SX.apu_gen_oht = gen_oht && SA.pwr;
   SX.apu_caut = (SA.fail && pwr_sw) || SX.apu_gen_oht;
   SX.apu_bl_hot = S.ai.apu_bleed_open && lvg(lv_blhot) > 0.5;
@@ -307,6 +313,14 @@ static void update() {
   lvs(lv_snd_apu, rpm / 100);
   lvs(lv_snd_apu_start, SA.a_starter > 0 ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(apu) {
+  KEEP(fuel_air, fuel_surge_t, apu_run_t);
+  KEEP(SA.state, SA.bit_t, SA.start_t, SA.pwr, SA.fuel_valve, SA.gen_avail, SA.fail, SA.a_starter, start_inhibit, apu_tries, apu_rest, exc_st, exc_amb, st_stuck, rpm_s, egt_s);
+  KEEP(S.en.apu_rpm, S.en.apu_egt, S.en.apu_run, S.en.apu_gen, S.en.apu_bleed, S.en.apu_fire);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

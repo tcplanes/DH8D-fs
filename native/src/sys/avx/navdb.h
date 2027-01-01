@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 
 namespace dh8 {
 namespace avx {
@@ -31,7 +32,8 @@ bool awy_ready();
 bool hold_ready();
 bool xplm_ready();       // airports + navaids loaded (lookup API usable)
 const char *cycle();     // NAVDB.cycle ("----" when unknown)
-const char *eff();       // NAVDB.eff
+const char *eff();       // NAVDB.eff "26/NOV/2026 - 23/DEC/2026"
+bool set_range(const char *s);   // "NOV26DEC23/26" from the simulator: sets cycle() and eff()
 
 int count();
 const Rec *rec(int ref);
@@ -40,6 +42,10 @@ const char *navaid_name(int ref);
 int find(const char *name, const char *id, const double *lat, const double *lon, const int *freq, int typemask);
 int first_of_type(int type);
 int last_of_type(int type);
+// radio stations that came after the load are outside the ranges above
+int late_count();
+int late_ref(int i);
+int late_version();      // changes with every later addition
 
 // ---- FMS NAVDB ident index: records of ident `id` (fixes first, then NDB / VOR / DME, file order) ----
 int lookup(const char *id, const Rec **out, int max);
@@ -83,15 +89,32 @@ void cifp_drop_all();
 void reload();
 CifpRwy *cifp_rwy(const Cifp *P, const char *id);
 
-// ---- on-demand data from the simulator (exe bridge nav_sc.cpp: MSFS facilities through SimConnect). No provider = the
+// ---- on-demand data from the simulator (SimConnect facilities). No provider = the
 // files above only (desk / wasm builds). With a provider, airways and holds are not in a file: they are asked for when
 // the FMS needs them and arrive a moment later (main thread); awy_ready() is false while an airway is being fetched.
 struct Provider {
-  void (*fix_routes)(const char *id, const char *region);                      // airways + holds through one fix
+  void (*fix_routes)(const char *id, const char *region, bool typed);          // place, airways + holds of one fix; typed = the pilot is waiting for it
   void (*airway_walk)(const char *name, const char *id, const char *region);   // the whole airway, starting at this fix
+  bool area_only;                                                              // the lists hold only the area around the aircraft (airports: the world)
 };
 void set_provider(const Provider *p);
-void want_fix(const char *id, const char *region /* "" = any */);              // once per fix
+bool area_only();
+void want_fix(const char *id, const char *region /* "" = any */, bool typed = false);   // once per fix; again later when there was no answer
+bool has_place(const char *id, const char *region);                            // a fix or station with this ident (and region) is in the data base
+bool has_station(const char *id, const char *region);                          // ... a station with its frequency
+bool fix_searching(const char *id, const char *region = "");                   // the simulator is still being asked for it
+void fix_search_done(const char *id, const char *region, bool answered);       // provider: search over (found, or not in the simulator)
+void airway_failed(const char *name, const char *id, const char *region);      // provider: nothing received, may be asked for again
+// places from the simulator, added to the data base (each ident once per place)
+void add_proc_fix(const char *id, const char *region, double lat, double lon);
+void add_sim_navaid(const char *id, const char *region, char type /* W V N I D */, double lat, double lon, double freq /* MHz, NDB kHz */, const char *name);
+// answer of the search in the whole world (page script DH8D-fs/BRIDGE/bridge.js), one record per line:
+//   R|<question>                                 the question begins with the ident
+//   <T>|<RG>|<lat>|<lon>|<freq>|<name>           T: W fix, V VOR, N NDB, I ILS / LOC, D DME, A airport; no lat / lon = place not known
+struct SimHit { char type; char region[4]; bool has_pos; double lat, lon; };
+int apply_search_reply(const char *txt, SimHit *hits, int max, int *nhits);    // returns the records with a place
+void add_area(std::string &nav, std::string &fix);                             // lines of the navaid and fix lists read again on the way (taken over)
+bool area_busy();
 void want_airway(const char *name, const char *id, const char *region);        // once per airway + start fix
 void add_awy_seg(const AwySeg &s, const char *name);                           // provider results (deduplicated)
 void add_hold(const Hold &h);

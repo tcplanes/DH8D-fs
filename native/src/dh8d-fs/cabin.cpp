@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include "cabin.h"
 #include "rec.h"
@@ -31,6 +32,7 @@ static const int kCabinView0 = 8;   // cameras.cfg: instrument views 0..7 = flig
 
 // a tube: strike with two short flickers, then up to its level; led = no flicker, slow fade
 struct Tube { double v = 0, t = 0; bool lit = false; };
+static Tube lamps[9]; static double strip_charge = 0.5;   // light stored in the floor strips
 static double tube(Tube &q, double want, double d, double delay, bool led) {
   if (want < 0.004) { q.lit = false; q.v *= std::exp(-d / (led ? 0.8 : 0.07)); if (q.v < 0.003) q.v = 0; return q.v; }
   if (!q.lit) { q.lit = true; q.t = q.v > 0.05 || led ? 9 : 0; }
@@ -176,7 +178,7 @@ static void update() {
   static double night = 0; fade(night, lvg(l_night) > 0.5 ? 1 : 0, 0.25, d);
   const bool led = night > 0.02;
   // ---- lamps ----
-  static Tube T[9];
+  Tube (&T)[9] = lamps;
   auto lev = [](Ctl c) { const double p = ctl(c); return p > 1.5 ? 1.0 : p > 0.5 ? 0.28 : 0.0; };
   const double cc = shed || !cbp(CB_CABIN_LTS_SW) ? 0 : lev(CAB_CEIL), cs = shed || !cbp(CB_SIDEWALL_CONT) ? 0 : lev(CAB_SIDE);
   const double ceil = 0.5 * (tube(T[0], cc * k(CB_CABIN_CEIL1), d, 0.10, led) + tube(T[1], cc * k(CB_CABIN_CEIL2), d, 0.27, led));
@@ -196,7 +198,7 @@ static void update() {
   // ---- emergency lights, exit signs, floor path ----
   const double batt = emer_batt();
   fade(em, S.wa.emer_lt ? 0.35 + 0.65 * clamp(batt / 0.15, 0, 1) : 0, 8, d);   // the power units fade in their last minute and a half
-  static double charge = 0.5;
+  double &charge = strip_charge;
   const double lightc = std::fmax(ceil, 0.8 * side);
   charge += ((lightc > charge ? lightc : 0) - charge) * (1 - std::exp(-d / (lightc > charge ? 300.0 : 5400.0)));
   const double dark = clamp(1 - 3 * lightc, 0, 1), glow = 0.10 * charge * (0.25 + 0.75 * dark);
@@ -262,7 +264,13 @@ static void update() {
     if (std::fabs(v - pot[i]) > 0.01 || (v == 0 && pot[i] != 0) || rep) { pot[i] = v; kev2("LIGHT_POTENTIOMETER_SET", v * 100, kPot0 + i); }
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cabin) { KEEP(dim, psu_test, bias, strip_charge); k.block("lamps", lamps, sizeof lamps); }
+// ---- end of state slots
+
 }  // namespace cabin
+
 }  // namespace dh8d
 
 DH8D_SYSTEM(cabin, ::dh8d::O_GEAR + 3, ::dh8d::cabin::init, ::dh8d::cabin::update)

@@ -126,10 +126,10 @@ bool vnav_set_tgt_vs(double vs, const char **err) {
 static double vnav_lead_nm(double gs) { return gs * 7.0 / 3600; }
 bool vnav_vto(int nsel, const char **err) {
   static VEnt l[9]; int n = vnav_list(l);
-  if (nsel < 1 || nsel > n || isnil(e_alt(l[nsel - 1]))) { *err = "INVALID ENTRY"; return false; }
+  if (nsel < 1 || nsel > n || isnil(e_alt(l[nsel - 1]))) { *err = "VTO NOT AVAILABLE"; return false; }
   const VEnt e = l[nsel - 1];
   double d = nz(vwpt_dist(e));
-  if (d < 0.5) { *err = "INVALID ENTRY"; return false; }
+  if (d < 0.5) { *err = "VTO NOT AVAILABLE"; return false; }
   // the path reaches the altitude the level-off lead before the fix (vnav_update): the FPA from here to there
   double fpa = std::atan((POS.alt - e_alt(e)) / (std::fmax(d - vnav_lead_nm(std::fmax(POS.gs, 120)), 0.25) * FT_PER_NM)) * R2D;
   if (fpa > VN.max_fpa) { *err = "FPA TOO STEEP"; return false; }
@@ -365,13 +365,13 @@ static void status_messages(double dt) {
   if (has(SETTINGS.man_var) && std::fabs(norm180(SETTINGS.man_var - POS.magvar_auto)) > 3) {
     if (!PERF.varw) { PERF.varw = true; msg_add("VARIATION WARNING", 1); }
   } else PERF.varw = false;
-  if (!PERF.dbchk) {
-    PERF.dbchk = true;
+  if (!PERF.dbchk) {   // once, as soon as the dates are known
     // NAVDB.eff "...- DD/MON/YYYY": AIRAC end before the simulator date (day of year of the sim year)
     const char *eff = navdb::eff();
     const char *dash = std::strchr(eff ? eff : "", '-');
     int d = 0, y = 0; char mo[8] = "";
     if (dash && std::sscanf(dash + 1, " %d/%3[A-Za-z]/%d", &d, mo, &y) == 3) {
+      PERF.dbchk = true;
       static const char *MON[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
       int m = 0;
       for (int i = 0; i < 12; i++) { char u[4]; for (int k = 0; k < 3; k++) u[k] = (char)((mo[k] >= 'a' && mo[k] <= 'z') ? mo[k] - 32 : mo[k]); u[3] = 0; if (!std::strcmp(u, MON[i])) m = i + 1; }
@@ -379,9 +379,9 @@ static void status_messages(double dt) {
         // compare as (year, day of year): sim date = current sim year + local_date_days
         static const int CUM[] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
         double doy = sim("sim/time/local_date_days");
-        double sim_year = sim("sim/time/local_date_year");   // MSFS: E:LOCAL YEAR
+        double sim_year = sim("sim/time/local_date_year");   // MSFS: E:ZULU YEAR
         if (isnil(sim_year) || sim_year < 2000) sim_year = y;
-        double exp_key = y * 400.0 + CUM[m - 1] + d;
+        double exp_key = y * 400.0 + CUM[m - 1] + (m > 2 && y % 4 == 0 ? 1 : 0) + d;
         double now_key = sim_year * 400.0 + doy + 1;
         if (now_key > exp_key) msg_add("DATABASE EXPIRED", 1);
       }
@@ -392,8 +392,9 @@ void perf_update(double dt) {
   if (!POS.valid) { status_messages(dt); return; }
   status_messages(dt);
   bool running = POS.ff > 50;
-  if (running && isnil(FUELD.start_fob)) { FUELD.start_fob = POS.fob; PERF.block_start = POS.zulu; dlog(1, "fuel: engines running, FOB %.0f kg", POS.fob); }
-  if (has(FUELD.start_fob)) PERF.used = std::fmax(0, FUELD.start_fob - POS.fob);
+  PERF.used_apu += POS.ff_apu * dt / 3600;
+  if (running && isnil(FUELD.start_fob)) { FUELD.start_fob = POS.fob + PERF.used_apu; PERF.block_start = POS.zulu; dlog(1, "fuel: engines running, FOB %.0f kg", POS.fob); }
+  PERF.used = has(FUELD.start_fob) ? std::fmax(0, FUELD.start_fob - POS.fob) : PERF.used_apu;
   for (int e = 0; e < NENG; e++) {
     double v = POS.ffe[e];
     if (has(FUELD.start_fob)) PERF.used_e[e] += v * dt / 3600;

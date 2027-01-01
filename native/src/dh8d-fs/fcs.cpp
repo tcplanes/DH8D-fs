@@ -5,8 +5,11 @@
 #include "../core/core_int.h"
 #include "afcs.h"
 #include "pwr.h"
+#include "keep.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double ped_held = 0; static double ped_push_t = 0; static bool ped_was = false; static bool ped_freed = false;
 
 static bool g_watch = false, g_rud_watch = false;
 static double g_raw[3] = {0, 0, 0}, g_kbd[3] = {0, 0, 0};
@@ -117,7 +120,7 @@ static void rudder() {
   if (lvg(lv_nwsy) > 0.5 && S.on_ground && S.hy.nws) rs += (1 - rs) * (1 - clamp((S.gs * 1.68781 - 10) / 30, 0, 1));
   double in = pilot(2);                                                          // + = right, like RUDDER PEDAL POSITION
   {
-    static double held = 0, push_t = 0; static bool was = false, freed = false;
+    double &held = ped_held; double &push_t = ped_push_t; bool &was = ped_was; bool &freed = ped_freed;
     const int jf = (int)std::lround(lvg(lv_rjam));
     if (jf <= 0) was = freed = g_ped_jam = false;
     else {
@@ -502,6 +505,12 @@ static void update() {
     if (v != g_sent[a]) { pos[a]->set(v); g_sent[a] = v; }
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(fcs) {
+  KEEP(ped_held, ped_push_t, ped_was, ped_freed);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

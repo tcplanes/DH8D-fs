@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "dh8d_radio.h"
 #include "nav.h"
 #include "rawin.h"
@@ -301,6 +302,10 @@ static void update() {
   lvs(lv_paemer, RV.pa_emer); lvs(lv_pa, (RV.u[0].pa || RV.u[1].pa) && pa_amp());
   lvs(lv_int_live, RV.u[0].hot_mic || RV.u[1].hot_mic ? 1 : 0);   // flight interphone open (crew talk without PTT)
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(arcdu) { KEEP(was_pwr); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

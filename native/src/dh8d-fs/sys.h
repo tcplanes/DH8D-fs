@@ -136,6 +136,14 @@ extern SysFlags SX;
 void gpu_set(int k, bool on);
 bool gpu_conn(int k);        // connected by hand (tablet, L:var); SX.gpu[k] = power at the receptacle, the stand supply included
 void gpu_clear();
+// conditioned air from the ground (air.cpp): enters through a check valve behind the packs and feeds both supply ducts. L:DH8D_GND_AIR = connected
+struct GndAir {
+  bool conn = false;         // hose connected
+  static constexpr double target = 21;   // C, the unit holds the cabin at this
+  double supply = 0;         // C, air at the connection
+  double flow = 0;           // 0..1, same scale as Air::flow
+};
+extern GndAir GAIR;
 inline bool repaired() { return SX.maint_t > 0 && now() - SX.maint_t < 1; }   // true for 1 s after "Repair all"
 int adc_unit(int side);
 int ahrs_unit(int side);

@@ -1,5 +1,6 @@
 #include <cmath>
 #include "efb.h"
+#include "../keep.h"
 
 namespace dh8d {
 namespace efb {
@@ -156,6 +157,13 @@ void lb_update() {
     g_board = 0;
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(loading) {
+  KEEP(PLAN.pax, PLAN.cargo, PLAN.fuel, PLAN.trip);
+  if (!k.save) g_board = 0;
+}
+// ---- end of state slots
 
 }  // namespace efb
 }  // namespace dh8d

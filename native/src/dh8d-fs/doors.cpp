@@ -1,5 +1,6 @@
 #include <cstdio>
 #include "rec.h"
+#include "keep.h"
 #include "sys.h"
 #include "cb.h"
 #include "../core/core_int.h"
@@ -203,6 +204,12 @@ static void update() {
   }
   if (t_up > 2 && on(CABIN_DOOR) != (tgt[0] > 0.5)) ctl_set(CABIN_DOOR, tgt[0]);      // the switch stands where the door goes, whoever moved it
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(doors) {
+  if (k.gnd) KEEP(tgt, hdl, DOORS.pos);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

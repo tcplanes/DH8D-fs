@@ -1,6 +1,7 @@
 #include "fms_pg.h"
 #include <cstdlib>
 
+namespace dh8d { extern int g_fms_apu; }   // apu.cpp: the APU has a line of its own on FUEL 5/5
 namespace dh8 {
 namespace avx {
 namespace fms {
@@ -37,9 +38,9 @@ void fueld_dh8d_fix(Fueld &f) {
   if (!has(f.cargo) || out(f.cargo, 0, DH8D_CARGO_MAX)) { f.cargo = 0; n++; }
   double *fuel[3] = {&f.alt_f, &f.hold_f, &f.extra};
   for (double *x : fuel) if (!has(*x) || out(*x, 0, DH8D_FUEL_MAX)) { *x = 0; n++; }
-  if (out(f.zfw_man, DH8D_ZFW_MIN, DH8D_ZFW_MAX)) { f.zfw_man = NIL; n++; }
+  if (f.zfw_man != 0 && out(f.zfw_man, DH8D_ZFW_MIN, DH8D_ZFW_MAX)) { f.zfw_man = NIL; n++; }
   if (out(f.res, 0, DH8D_FUEL_MAX)) { f.res = NIL; n++; }
-  for (int e = 0; e < 3; e++) if (has(f.ff_man[e]) && (e >= NENG || out(f.ff_man[e], 0, DH8D_FF_ENG_MAX))) { f.ff_man[e] = NIL; n++; }
+  for (int e = 0; e < 3; e++) if (has(f.ff_man[e]) && out(f.ff_man[e], 0, e < NENG ? DH8D_FF_ENG_MAX : DH8D_FF_APU_MAX)) { f.ff_man[e] = NIL; n++; }
   f.toepr = NIL; f.mctepr = NIL;
   if (n) dlog(0, "saved fuel data: %d value(s) outside the DH8D limits reset (basic weight %.0f kg)", n, f.bow);
 }
@@ -88,7 +89,8 @@ static void fuel_build(View &v, int sub) {
       double res = reserves();
       auto row = [&](int r, const char *l, const char *val, int col) { LB(v, r, 2, l); TR(v, r, val, col); };
       LB(v, 4, 1, "FUEL");
-      row(5, "AT DEPARTURE", iw(dep), C_G); row(6, "USED", iw(PERF.used), C_G); row(7, "ONBOARD", iw(POS.fob), C_G);
+      row(5, "AT DEPARTURE", PERF.fob_air ? "-----" : iw(dep), C_G);   // dashes after an entry in flight
+      row(6, "USED", iw(PERF.used), C_G); row(7, "ONBOARD", iw(POS.fob), C_G);
       row(8, "REQUIRED", iw(c.req), C_G);
       row(9, "OVERHEAD", iw(c.ovhd), (has(c.ovhd) && c.ovhd < 0) ? C_Y : C_G);
       row(10, "RESERVES", iw(res), C_G);
@@ -108,16 +110,20 @@ static void fuel_build(View &v, int sub) {
     row(11, "TEMP", F("ISA%+03d", (int)std::floor(POS.sat - isa + 0.5)));
   } else {
     LB(v, 2, 9, "FLOW"); LBR(v, 2, "USED");
-    for (int e = 1; e <= NENG; e++) {   // DH8D: ENG 1, ENG 2 (rows 3, 5), TOTAL below (row 7)
-      int r = 1 + e * 2;
-      LB(v, r, 1, F("ENG %d", e));
-      bool man = has(FUELD.ff_man[e - 1]), fail = PERF.ff_fail[e - 1];
-      const char *txt = fail ? "FAIL" : F("%s%s", iw(POS.ffe[e - 1]), man ? "(MAN)" : "");
+    double flow = 0, used = 0;             // TOTAL: sum of the lines as shown
+    const int nl = NENG + (dh8d::g_fms_apu ? 1 : 0), rt = dh8d::g_fms_apu ? 11 : 3 + NENG * 2;
+    if (nl == NENG && cur_is(F("ff%d", NENG + 1))) set_cursor("");   // the line was taken away while it was being filled in
+    for (int e = 1; e <= nl; e++) {        // ENG 1, ENG 2 and, as an option, APU; TOTAL below the engines, with the APU on the last line
+      const int r = 1 + e * 2; const bool apu = e > NENG;
+      LB(v, r, 1, apu ? "APU" : F("ENG %d", e));
+      const bool man = has(FUELD.ff_man[e - 1]), fail = !apu && PERF.ff_fail[e - 1];
+      const double ff = std::floor(fw_d(apu ? POS.ff_apu : POS.ffe[e - 1])), us = std::floor(fw_d(apu ? PERF.used_apu : PERF.used_e[e - 1]));
+      const char *txt = fail ? "FAIL" : F("%s%s", i0(ff), man ? "(MAN)" : "");
       FLD(v, r, 8, txt, fail ? C_Y : (man ? C_C : C_G), F("ff%d", e), 9);
-      TR(v, r, iw(PERF.used_e[e - 1]), C_G);
+      TR(v, r, i0(us), C_G);
+      flow += ff; used += us;
     }
-    const int rt = 3 + NENG * 2;
-    LB(v, rt, 1, "TOTAL"); T(v, rt, 8, iw(POS.ff), C_G); TR(v, rt, iw(PERF.used), C_G);
+    LB(v, rt, 1, "TOTAL"); T(v, rt, 8, i0(flow), C_G); TR(v, rt, i0(used), C_G);
   }
 }
 static void fuel_lsk(char s, int r, int sub) {
@@ -131,7 +137,7 @@ static void fuel_lsk(char s, int r, int sub) {
     if (s == 'L' && r == 1) set_cursor("mff"); else if (s == 'R' && r == 1) set_cursor("mgs");
     else if (sub == 2 && s == 'L' && r == 2) set_cursor("falt"); else if (sub == 2 && s == 'L' && r == 3) set_cursor("zoff");
   } else if (sub == 5) {
-    if (s == 'L' && r <= NENG) set_cursor(F("ff%d", r));
+    if (s == 'L' && r <= NENG + (dh8d::g_fms_apu ? 1 : 0)) set_cursor(F("ff%d", r));
   }
 }
 static int fnum(double *dst, const char *b, double lo, double hi, const char *after, const char **err) {   // weights: entry in the aircraft unit, limits in kg
@@ -140,8 +146,30 @@ static int fnum(double *dst, const char *b, double lo, double hi, const char *af
   if (after) UI.cur = after;   // "keep": stays on the next field
   return 1;
 }
+static void frozen_soon();
+// FUEL ONBOARD: the entered value counts, less the fuel used since then (x = nil: as shown, the entry only confirms)
+static void fob_enter(double x) {
+  if (has(x)) {
+    const double tanks = POS.fob_tanks, was = POS.fob;
+    PERF.fob_off = std::fabs(x - tanks) < 0.05 ? 0 : x - tanks + 0.05;   // + 0.05: the entry is shown as typed, not one less
+    POS.fob = x;
+    if (!POS.on_ground) {   // the fuel used so far stays
+      if (has(FUELD.start_fob)) FUELD.start_fob += x - was;
+      if (has(PERF.takeoff_fuel)) PERF.takeoff_fuel += x - was;
+      PERF.fob_air = true;
+    }
+  }
+  FUELD.fob_conf = true; FUELD.init = true;
+  if (POS.on_ground) { FUELD.start_fob = POS.fob; PERF.fob_air = false; PERF.used = 0; PERF.used_apu = 0; for (int e = 0; e < NENG; e++) PERF.used_e[e] = 0; }
+  save_request();
+}
+bool fuel_sync() {   // BACK with the cursor on FUEL ONBOARD: takes the fuel quantity of the tanks
+  if (!(UI.page == "FUEL") || UI.sub != 1 || !cur_is("fob")) return false;
+  fob_enter(POS.fob_tanks); frozen_soon(); dlog(1, "fuel on board synchronized: %.0f kg", POS.fob);
+  return true;
+}
 static int fuel_fields(const char *id, int op, const char *b, const char **err) {
-  static const char *ids[] = {"bow", "cargo", "altf", "holdf", "extra", "paxn", "paxw", "zfw", "res", "fob", "mff", "mgs", "falt", "zoff", "ff1", "ff2"};
+  static const char *ids[] = {"bow", "cargo", "altf", "holdf", "extra", "paxn", "paxw", "zfw", "res", "fob", "mff", "mgs", "falt", "zoff", "ff1", "ff2", "ff3"};
   bool known = false; for (auto x : ids) if (streq(id, x)) known = true;
   if (op == FE_HAS) return known;
   if (!known) return -1;
@@ -172,7 +200,8 @@ static int fuel_fields(const char *id, int op, const char *b, const char **err) 
   }
   if (streq(id, "zfw")) {
     if (!*b) { FUELD.zfw_man = NIL; return 1; }
-    if (isnil(x) || x < DH8D_ZFW_MIN || x > DH8D_ZFW_MAX) { *err = "INVALID ENTRY"; return 0; }
+    if (isnil(x) || (x != 0 && x < DH8D_ZFW_MIN) || x > DH8D_ZFW_MAX) {   // 0: not known yet
+      *err = "INVALID ENTRY"; return 0; }
     FUELD.zfw_man = x; FUELD.init = true; save_request(); return 1;
   }
   if (streq(id, "res")) {
@@ -182,9 +211,7 @@ static int fuel_fields(const char *id, int op, const char *b, const char **err) 
   }
   if (streq(id, "fob")) {
     if (*b && (isnil(x) || x < 0 || x > DH8D_FUEL_MAX)) { *err = "INVALID ENTRY"; return 0; }
-    FUELD.fob_conf = true; FUELD.init = true;
-    if (POS.on_ground) { FUELD.start_fob = POS.fob; PERF.used = 0; for (int e = 0; e < NENG; e++) PERF.used_e[e] = 0; }
-    save_request(); return 1;
+    fob_enter(*b ? x : NIL); return 1;
   }
   if (streq(id, "mff")) {
     if (!*b) { CTX.fman_ff = NIL; return 1; }
@@ -206,10 +233,11 @@ static int fuel_fields(const char *id, int op, const char *b, const char **err) 
     FUELD.zulu_off = x; save_request(); return 1;
   }
   int e = id[2] - '1';
-  if (e < 0 || e >= NENG) return -1;
-  if (!*b) { FUELD.ff_man[e] = NIL; PERF.ff_fail[e] = false; PERF.ff_zero[e] = 0; return 1; }
-  if (isnil(x) || x < 0 || x > DH8D_FF_ENG_MAX) { *err = "INVALID ENTRY"; return 0; }
-  FUELD.ff_man[e] = x; PERF.ff_fail[e] = false; return 1;
+  if (e < 0 || e > NENG) return -1;   // NENG: the APU
+  if (*b && (isnil(x) || x < 0 || x > (e < NENG ? DH8D_FF_ENG_MAX : DH8D_FF_APU_MAX))) { *err = "INVALID ENTRY"; return 0; }
+  FUELD.ff_man[e] = *b ? x : NIL;
+  if (e < NENG) { PERF.ff_fail[e] = false; if (!*b) PERF.ff_zero[e] = 0; }
+  return 1;
 }
 
 static void fueltank_build(View &v, int) {
@@ -624,7 +652,7 @@ bool rdr_lookup(const char *id, Wpt *out) {
 }
 // D TO: the last radar waypoint is the first choice
 static void (*dto_build_old)(View &, int) = nullptr;
-static void dto_build_new(View &v, int sub) { if (dto_build_old) dto_build_old(v, sub); if (XT.nrdr > 0 && sub == 1) T(v, 2, 19, XT.rdr[0].w.id.c(), C_C, true); }
+static void dto_build_new(View &v, int sub) { if (dto_build_old) dto_build_old(v, sub); if (XT.nrdr > 0 && sub == fpl_wpt_page(7)) T(v, 2, 19, XT.rdr[0].w.id.c(), C_C, true); }
 
 static Str<720> TWXT;
 static const char *twx_text(const char *id, double *tm) {
@@ -800,6 +828,7 @@ static void dl_lsk_new(char s, int r, int sub) {
 static const double PERF_REFRESH_S = 10;
 struct Snap { double t = NIL; const char *page = nullptr; Pos pos; Perf perf; };
 static Snap snaps[2];
+static void frozen_soon() { snaps[FMS_ID == 2 ? 1 : 0].t = sim("sim/time/total_running_time_sec") - PERF_REFRESH_S + 0.1; }   // an entry shows at once
 static void frozen(const char *name, void (*b)(View &, int), View &v, int sub) {
   Snap &s = snaps[FMS_ID == 2 ? 1 : 0];
   double now = sim("sim/time/total_running_time_sec");
@@ -812,8 +841,9 @@ static void frozen(const char *name, void (*b)(View &, int), View &v, int sub) {
 static void (*perf_build_old)(View &, int) = nullptr;
 static void perf_build_frozen(View &v, int sub) { if (perf_build_old) frozen("PERF", perf_build_old, v, sub); }
 static void fuel_build_frozen(View &v, int sub) { frozen("FUEL", fuel_build, v, sub); }
+static int fuel_enter(const char *id, int op, const char *b, const char **err) { const int r = fuel_fields(id, op, b, err); if (op == FE_ENTER && r > 0) frozen_soon(); return r; }
 
-static const Page P_FUEL = {"FUEL", five, fuel_build_frozen, fuel_lsk, fuel_open, "FUELOPT", nullptr, nullptr, nullptr, nullptr, nullptr, fuel_fields};
+static const Page P_FUEL = {"FUEL", five, fuel_build_frozen, fuel_lsk, fuel_open, "FUELOPT", nullptr, nullptr, nullptr, nullptr, nullptr, fuel_enter};
 static const Page P_FUELTANK = {"FUELTANK", nullptr, fueltank_build, fueltank_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 static const Page P_FUELOPT = {"FUELOPT", nullptr, fuelopt_build, fuelopt_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, fuelopt_fields};
 static const Page P_NAVDISP = {"NAVDISP", nullptr, navdisp_build, navdisp_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};

@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include "fx.h"
 #include <cstdio>
@@ -17,7 +18,7 @@ static const int kPotN = 16;
 static double k_pot[kPotN] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 static const int kXp0 = 50, kXpN = 13;
 static double k_xp[kXpN] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-// 17 / 18 pilots' utility lights, 19 observer's utility light, 44 second position lamp in the tail
+// 17 / 18 pilots' utility lights, 19 observer's utility light, 44 secondary position lights in the wing tips and the tail
 static const int kXtN = 4, kXtPot[kXtN] = {17, 18, 19, 44};
 static double k_xt[kXtN] = {-1, -1, -1, -1};
 static int lv_util[3] = {-1, -1, -1};
@@ -164,12 +165,16 @@ static void update() {
   bool again = (t_again += dt()) >= 5;
   if (again_seq != state_load_seq()) { again_seq = state_load_seq(); again = true; }
   if (again) t_again = 0;
+  // position lights: both lamps of a pair come on, after about 1 s only the selected one stays (L:DH8D_OPT_POS_SEC: 0 primary, 1 secondary)
+  static double t_nav = 0; t_nav = nav ? t_nav + dt() : 0;
+  static int lv_pos2 = -1; if (lv_pos2 < 0) lv_pos2 = lv("DH8D_OPT_POS_SEC");
+  const bool pos2 = lvg(lv_pos2) > 0.5, nav1 = nav && (!pos2 || t_nav < 1.0), nav2 = nav && (pos2 || t_nav < 1.0);
   {
-    const bool xp[kXpN] = {bcn, stb, nav, lamp[0], lamp[1], lamp[2], lamp[3], taxi, lamp[4], lamp[5], lamp[6], lamp[7], false};
+    const bool xp[kXpN] = {bcn, stb, nav1, lamp[0], lamp[1], lamp[2], lamp[3], taxi, lamp[4], lamp[5], lamp[6], lamp[7], false};
     int mask = 0; static int mask0 = 0;
     for (int i = 0; i < kXpN; i++) {
       const double v = i < 2 ? (flash(i, xp[i]) ? 100 : 0) : !hal_lamp(i - 3, xp[i]) && xp[i] ? 100 : 0;   // landing / taxi lamp with a halogen bulb: lampfx.cpp
-      mask |= (xp[i] ? 1 : 0) << i;
+      mask |= ((i == 2 ? nav : xp[i]) ? 1 : 0) << i;
       static AV a_fl[2] = {{"LIGHT POTENTIOMETER", "percent", 50}, {"LIGHT POTENTIOMETER", "percent", 51}};
       const bool kept = i < 2 && std::fabs(a_fl[i].get() - v) < 1;   // the flashing lamps are sent with every flash anyway
       if (v != k_xp[i] || (again && !kept)) { kev2("LIGHT_POTENTIOMETER_SET", v, kXp0 + i); k_xp[i] = v; }
@@ -196,9 +201,7 @@ static void update() {
   // utility lights in the ceiling, a knob beside each: the pilots' on the breakers of their map lights, the observer's with the left one
   const bool ul = lmain && !cb_off(CB_MAP_LTS_L), ur = rmain && !cb_off(CB_MAP_LTS_R);
   const double util[3] = {ul ? ctl(LT_UTIL1) / BRT_N * kl : 0, ur ? ctl(LT_UTIL2) / BRT_N * kr : 0, ul ? ctl(LT_OBS) / BRT_N * kl : 0};
-  // position lights: both lamps of a pair come on, the second one goes off again after about 1 s
-  static double t_nav = 0; t_nav = nav ? t_nav + dt() : 0;
-  const double xt[kXtN] = {util[0], util[1], util[2], nav && t_nav < 1.0 ? 1.0 : 0.0};
+  const double xt[kXtN] = {util[0], util[1], util[2], nav2 ? 1.0 : 0.0};
   for (int i = 0; i < kXtN; i++)
     if (again || std::fabs(xt[i] - k_xt[i]) > 0.01 || (xt[i] <= 0 && k_xt[i] > 0)) { kev2("LIGHT_POTENTIOMETER_SET", xt[i] * 100, kXtPot[i]); k_xt[i] = xt[i]; n_pot_w++; }
   for (int i = 0; i < 3; i++) lvs(lv_util[i], util[i]);
@@ -302,6 +305,10 @@ static void update() {
   SX.emer_lts_disarmed = ess && em == 0;
   lvs(lv_emer, S.wa.emer_lt ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(lights) { KEEP(emer_armed_ok, epsu); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

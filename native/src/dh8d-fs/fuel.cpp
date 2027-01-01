@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include "refuel.h"
 
@@ -147,6 +148,10 @@ static void update() {
 
   lamp(FUEL_XFER_LT, fu.xfer ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(fuel) { KEEP(S.fu.temp_c, S.fu.used_kg, S.fu.lo_press, SX.fuel_htr_t, FI.htr_t); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

@@ -13,7 +13,7 @@ without any warranty. The full licence text is in `COPYING.txt`. Files listed be
 
 ## Tu154M-fs - GNU GPL v3.0
 
-DH8D-fs builds upon Tu154M-fs, our own Tu-154M for Microsoft Flight Simulator: the flight management system, the drawing of the displays and the
+DH8D-fs builds upon Tu154M-fs,the flight management system, the drawing of the displays and the
 core of the systems module started from its code, and the flight model rests on the experience from it.
 
 - Source of Tu154M-fs: https://github.com/tcplanes/Tu154M-fs
@@ -21,7 +21,13 @@ core of the systems module started from its code, and the flight model rests on 
 ## Aircraft model - based on the FlightGear DHC-8, GNU GPL
 
 The first versions of DH8D-fs ran on top of the FlightGear DHC-8 aircraft, which gave the initial measurements
-(DHC-8 for FlightGear, GNU General Public License version 2 or, at your option, any later version). Since then tcplanes took new measurements,
+
+<img width="2048" height="1054" alt="image" src="https://github.com/user-attachments/assets/ea8156d0-0a3c-4f9a-be00-648377ef3368" />
+Early development build with some systems functioning, and general cockpit modelling done.
+<img width="1600" height="1000" alt="image" src="https://github.com/user-attachments/assets/87a253b3-df08-40ef-ab67-1ccb546d2a8a" />
+Initial cockpit renders.
+
+(DHC-8 for FlightGear, GNU General Public License version 2 or, at your option, any later version). Since then we took new measurements,
 reshaped the model after them and made most of it new in 2026: the cockpit, the passenger cabin, the landing gear, the details of the outside and the textures.
 Still based on the FlightGear model, in a changed form: the skin of the fuselage, fin, tailplane and doors (about 9 % of the outside model),
 parts of the wing, engine nacelles, gear doors and propellers, the layout and some line work of the outside paint sheets, a few faces of the cockpit
@@ -116,7 +122,7 @@ The aircraft contacts two services, and only when the pilot has entered an ID an
 - SimBrief: the SimBrief user name or pilot ID and the name of this aircraft are sent to fetch the latest flight plan.
 - Hoppie's ACARS (off by default): the logon code, the callsign and the messages are sent. Other users of that network can read the messages.
 
-Nothing is sent to tcplanes.
+Nothing is sent to any other external services. Flight logging needed for OOOI reporting, MELs and failure simulation is stored locally.
 
 ## Trademarks
 

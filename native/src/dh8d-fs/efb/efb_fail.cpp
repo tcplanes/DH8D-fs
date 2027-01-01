@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "efb.h"
+#include "../keep.h"
 #include "../../core/core_int.h"
 #include "../warn.h"
 #include "../pwr.h"
@@ -987,6 +988,18 @@ void fail_update() {
     } else g_rnd_at = now() + 120;                      // not while parked / taxiing: try again later
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(armed) {                                         // failures waiting for their moment, by name
+  for (int i = 0; i < kFailN; i++) {
+    Arm &a = g_arm[i];
+    if (k.save && a.trig == FT_NONE) continue;
+    double v[7] = {(double)a.trig, a.val, (double)a.dir, a.t_fire - now(), a.tmr, a.seen_gnd ? 1.0 : 0.0, a.seen_air ? 1.0 : 0.0};
+    if (!k.num(kFail[i].key, v, 7)) { a.trig = FT_NONE; continue; }
+    if (!k.save) a = {(int)v[0], v[1], (int)v[2], v[3] + now(), v[4], v[5] > 0.5, v[6] > 0.5};
+  }
+}
+// ---- end of state slots
 
 }  // namespace efb
 }  // namespace dh8d

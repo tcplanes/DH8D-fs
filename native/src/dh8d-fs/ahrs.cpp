@@ -1,4 +1,6 @@
+#include <cstdio>
 #include "ahrs.h"
+#include "keep.h"
 #include "cb.h"
 #include "nav.h"
 #include "sys.h"
@@ -91,6 +93,18 @@ static void update() {
     lamp(L_SL[a], u.panel && u.flux_fail ? 1 : 0); lamp(L_BA[a], u.panel && u.basic ? 1 : 0);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(ahrs) {
+  KEEP_T(load_t);
+  for (int i = 0; i < 2; i++) {
+    AhrsUnit &u = AH[i]; Priv &p = P[i]; char n[8];
+    std::snprintf(n, sizeof n, "unit%d", i + 1); k.block(n, &u, sizeof u);
+    std::snprintf(n, sizeof n, "gyro%d", i + 1); k.block(n, &p, sizeof p);
+  }
+  KEEP(NAUX.ahrs_align, NAUX.ahrs_slave);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

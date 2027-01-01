@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "dh8d_radio.h"
 #include "warn.h"
 #include "cb.h"
@@ -120,6 +121,10 @@ void xpdr_tcas_test() {
   lvs(lv_test, 1); test_pulse = 0.5;
   RV.atc_test_t = 4; RV.atc_ok_t = 0; RV.atc_res[0] = RV.atc_res[1] = 0;
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(xpdr) { KEEP(dead_t, knob_last, sel_last); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

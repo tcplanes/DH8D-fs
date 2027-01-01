@@ -38,7 +38,7 @@ static const double DH8D_PAXWT_DEF = 84;        // AVG PAX WT default (EFB loads
 static const int DH8D_PAX_MAX = 80;
 static const double DH8D_CARGO_MAX = 10000;     // more than the max payload: catches typing errors only
 static const double DH8D_FUEL_MAX = 5400;
-static const double DH8D_FF_ENG_MAX = 2000, DH8D_FF_TOT_MAX = 4000;
+static const double DH8D_FF_ENG_MAX = 2000, DH8D_FF_TOT_MAX = 4000, DH8D_FF_APU_MAX = 300;
 static const double DH8D_DEF_VS = 1500;         // default descent V/S, fpm (3 deg at DH8D descent ground speeds)
 static const double DH8D_MAX_ALT = 25000;
 static const int DH8D_VMO_MAX = 286;
@@ -149,6 +149,7 @@ struct Pos {
   bool valid = false; double lat = 0, lon = 0, alt = 0, gs = 0, trk = 0, trk_mag = 0, hdg_mag = 0, tas = 0, mach = 0, magvar = 0;
   double magvar_auto = 0;
   bool on_ground = true; double wind_dir = 0, wind_spd = 0, sat = 15, fob = 0, ff = 0, ffe[NENG] = {0, 0}, ffs[NENG] = {0, 0}, gw = 0, zulu = 0;
+  double ff_apu = 0, fob_tanks = 0;   // APU fuel flow (kg/h); fuel quantity of the tanks (fob: as the pilot has it)
 };
 struct Pwr {
   bool on = false, has_power = false, user_off = false, accepted = false; double boot_t = 0; S8 state = "OFF";
@@ -228,15 +229,20 @@ struct Perf {
   double dr_t = 0; bool posunc = false, varw = false, dbchk = false;
   double used_e[NENG] = {0, 0}, ff_zero[NENG] = {0, 0}; bool ff_fail[NENG] = {false, false};
   double gw = 0, lw = NIL, esad = 0, takeoff_z = NIL, takeoff_fuel = NIL, land_z = NIL, trip_fuel = NIL;
+  double used_apu = 0, fob_off = 0;   // fob_off: FUEL ONBOARD as entered minus the fuel quantity of the tanks (0 = synchronized)
+  bool fob_air = false;               // FUEL ONBOARD entered or synchronized in flight
 };
 
 struct StackE { S16 page; int sub = 1; };
 struct ListRet { bool has = false; S16 page; int sub = 1; S16 cur; };
 struct Ui {
   S16 page = "INIT"; int sub = 1; S16 cur; Str<32> buf; int nstack = 0; StackE stack[12];
-  Str<28> err; double err_t = 0; bool dim_inset = false;
+  Str<28> err; double err_t = 0; Str<32> bad;   // bad: the entry that was not accepted, flashes in its field
+  bool dim_inset = false;
   int del_armed = 0;              // armed DEL line (0 = nil)
   ListRet list_ret;
+  // an ident of this entry is being looked up in the simulator: the key is pressed again when the answer is there
+  bool srch = false; S16 srch_page, srch_cur, srch_key; int srch_sub = 1; Str<32> srch_buf; char srch_id[8] = "", srch_rg[4] = ""; double srch_t = 0;
 };
 
 struct Ctx;
@@ -319,6 +325,12 @@ const char *leg_label(const Item *it, const char *deg);
 bool is_floating(const Item *it);
 bool icpt_line(const Item *list, int n, int i, Wpt *N, double *lc, bool *before);
 bool icpt_point(const Item *list, int n, int i, double lat, double lon, double ray, double *olat, double *olon);
+// true = the simulator is still being asked for this ident (region "" = any): *err = "SEARCHING...", press() finishes the entry later
+bool sim_search(const char *id, const char *region, const char **err);
+bool sim_search_airway(const char **err);
+bool search_open();                // set since the last key by one of the two above
+void search_clear();
+void search_tick(double dt);
 bool make_wpt_from_entry(const char *s, const Wpt *ref, Wpt *out, Wpt *cands, int *ncands, const char **err, int *at_index = nullptr);
 void fpl_delete(int pos);
 void fpl_delete_range(int a, int b);
@@ -407,7 +419,10 @@ bool msg_is_dl(const Msg &m);
 bool msg_flashing();
 bool msg_blink_on();
 void flash(const char *text);
-void goto_page(const char *name, int sub = 1, bool keep = false);
+bool bad_entry(); const char *ent_text(const char *value); bool ent_lit(); bool fuel_sync();
+void goto_page(const char *name, int sub = 0, bool keep = false);   // sub 0: opened new = first page, or the one the page chooses in open()
+extern bool page_new;                                               // in open(): opened new (true) or returned to (false: UI.sub stays)
+int fpl_wpt_page(int per);                                          // page of the whole waypoint list with the TO waypoint, per lines on a page
 void go_back();
 void set_cursor(const char *id);
 void press(const char *key);

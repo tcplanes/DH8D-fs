@@ -20,11 +20,14 @@
 //   DH8D_FAIL_SPLR_OUTBD_LOCK (outboard lock-out frozen -> SPLR OUTBD beyond 185 kt / below 150 kt), DH8D_FAIL_FLAP_DRIVE (1 stopped, 2 slow),
 //   DH8D_FAIL_FLAP_ASYM (flap block below).
 #include "cb.h"
+#include "keep.h"
 #include "sys.h"
 #include "pwr.h"
 #include "afcs.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static bool fcu_latch = false; static bool fcu_had_p = false; static int fcu_ref = -1; static double fcu_test_t = 0;
 
 static int lv_rollk = -1;
 static AV a_ail{"AILERON POSITION", "position", 0}, a_hdl{"SPOILERS HANDLE POSITION", "percent over 100", 0};
@@ -173,7 +176,7 @@ static void update() {
   // 1.5 deg of asymmetry (estimate; the no-backs hold both sides) -> FLAP DRIVE. Both reset themselves when the fault goes. L:DH8D_FLAP_ASYM_DEG = left minus right (deg).
   {
     const double fl = a_tefl.get(), fr = a_tefr.get(), f = 0.5 * (fl + fr);
-    static double run_t = 0; run_t += t;                  // 5 s grace after loading: MSFS sets the flight's flaps itself
+    static double run_t = 0; run_t = state_loading() ? 5 : run_t + t;   // 5 s grace after loading: MSFS sets the flight's flaps itself; not after a saved state
     const bool esc = lvg(lv_inop_off) > 0.5 || run_t < 5;
     const int drv = (int)std::lround(lvg(lv_fdrive));
     static bool fcu_lock = false;
@@ -186,7 +189,7 @@ static void update() {
     // pressure lost while the flaps were moving. Lever back to the flaps is not enough: FLAPS CONT breaker out and in clears it,
     // then 20 s of self test in flight, 30 s on the ground; a lever movement in that time locks it again.
     {
-      static bool latch = false, had_p = false; static int ref = -1; static double test_t = 0;
+      bool &latch = fcu_latch; bool &had_p = fcu_had_p; int &ref = fcu_ref; double &test_t = fcu_test_t;
       static const double G[5] = {0, 5, 10, 15, 35};
       const int lever = (int)std::lround(a_flh.get());
       const bool p1 = h.p[0] >= 2100;
@@ -215,6 +218,12 @@ static void update() {
     SX.flap_drive = pwr && !esc && (drv >= 1 || asym_stop);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(fctl) {
+  KEEP(fcu_latch, fcu_had_p, fcu_ref, fcu_test_t);
+  KEEP(pos, fl_hold, fr_hold, asym_stop, ob_lock, SX.splr_off, SX.rud_off); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

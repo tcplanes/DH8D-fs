@@ -6,6 +6,7 @@
 // 1000 ft, INCREASE DESCENT below 1450 ft, every announcement below 600 / 400 ft, INCREASE CLIMB with gear down + flaps 15 or more or with
 // autofeather ARM, every climb RA with an engine out. The climbing / descending pairs are hysteresis latches.
 #include "dh8d.h"
+#include "keep.h"
 #include "pwr.h"
 #include "dh8d_radio.h"
 #include <cstdio>
@@ -219,6 +220,10 @@ static void update() {
   lvs(lv_rainh, ra_inh ? 1 : 0);
   lvs(lv_shown, TCL.n); lvs(lv_band, RV.tcas_vert);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(tcas) { if (k.here()) KEEP(ra_en, desc_en, voice_en, near_gnd); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

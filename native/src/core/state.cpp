@@ -150,6 +150,7 @@ static int gZeroN = 0;
 bool sim_paused_held() { return gZeroN >= 6; }
 double frame_dt() { return gDt; }
 double run_time() { return gRun; }
+void run_time_ahead(double t) { if (t > gRun) gRun = t; }
 static int gSub = 0;
 int frame_sub() { return gSub; }
 void time_frame(double dt) {

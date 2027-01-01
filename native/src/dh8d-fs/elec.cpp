@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include "../core/core_int.h"
 #include <algorithm>
@@ -69,6 +70,7 @@ static double batt_ocv(double soc) {
 }
 static double batt_v(double soc, double amps) { return clamp(batt_ocv(soc) - 0.012 * std::fmax(0, amps), 0, 30); }
 
+static bool np_ok[2], np_full[2], gen_seen = false, iso_arm[3], bat_iso[3], main_dead = false, iso_gnd = true; static double np_lo[2];   // generator speed band, batteries off the MAIN feeders
 static void update() {
   Elec &e = S.el;
   const double t = dt();
@@ -120,10 +122,8 @@ static void update() {
     // DC external power keeps the DC generators off line (AC external power does not); a feeder short trips its generator after 5 s.
     const bool dc_ready = sw && dc_gen_ok[i] && cb_in(i ? CB_DCGEN_CONT2 : CB_DCGEN_CONT1) && !ext_ready && !bus_lock[i] && S.en.nh[i] > 50 &&
                           S.en.running[i] && !S.en.starting[i] && !S.en.fire_handle[i];
-    static bool np_ok[2]; static double np_lo[2];
     // AC generator on line from 485 rpm (lights out 1.5 s later); under-frequency trip below 540 rpm for 3 s or at once below 480, back from 600
     static constexpr double NP_UF = 540, NP_BACK = 600;
-    static bool np_full[2];
     np_lo[i] = S.en.np[i] < NP_UF && np_full[i] ? np_lo[i] + t : 0;
     np_ok[i] = S.en.np[i] >= 485 ? (np_lo[i] < 3 && (np_ok[i] || !np_full[i])) || S.en.np[i] >= NP_BACK : np_ok[i] && S.en.np[i] >= 480 && np_lo[i] < 3;
     np_full[i] = np_full[i] || (np_ok[i] && S.en.np[i] >= NP_BACK);   // kept over a trip
@@ -170,7 +170,6 @@ static void update() {
   e.shed_dc = !(ndc == 2 || e.dc_ext || (e.apu_gen_on && S.on_ground));
   // Emergency mode: in flight, both DC generators off line and a TRU missing: the batteries leave the MAIN feeders and hold the ESS buses, the MAIN
   // buses are dead. An engine start puts them back for its duration. (Only after a DC generator has been on line.)
-  static bool gen_seen = false;
   if (ndc > 0) gen_seen = true; else if (S.on_ground && !master) gen_seen = false;
   const bool emer = gen_seen && !S.on_ground && ndc == 0 && !(e.tru_on[0] && e.tru_on[1]) && !e.dc_ext && !e.apu_gen_on &&
                     !S.en.starting[0] && !S.en.starting[1];
@@ -179,7 +178,7 @@ static void update() {
   lvs(l_emer, emer ? 1 : 0);
   bool dead_shed = false;   // on the ground: a single remaining TRU keeps the SEC buses only, as in the air
   {
-    static bool arm[3] = {false, false, false}, iso[3] = {false, false, false}, dead = false, p_gnd = true;
+    bool (&arm)[3] = iso_arm, (&iso)[3] = bat_iso, &dead = main_dead, &p_gnd = iso_gnd;
     static int ls = -1; if (ls != state_load_seq()) { ls = state_load_seq(); dead = false; p_gnd = true; for (int k = 0; k < 3; k++) arm[k] = iso[k] = false; }
     const bool sw[3] = {on(MAIN_BATT), on(AUX_BATT), on(STBY_BATT)};
     const bool back = ndc > 0 || e.dc_ext || e.apu_gen_on || e.ac_ext || S.en.starting[0] || S.en.starting[1];
@@ -424,6 +423,18 @@ static void update() {
   static int l_soc = -2; if (l_soc == -2) l_soc = lv("DH8D_BATT_SOC");
   lvs(l_soc, std::fmin(e.soc_main, std::fmin(e.soc_aux, e.soc_stby)));
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(elec) {
+  Elec &e = S.el;
+  KEEP(e.v_l_ess, e.v_r_ess, e.v_l_main, e.v_r_main, e.v_l_sec, e.v_r_sec, e.v_stby, e.v_bat_bus, e.v_ac_l, e.v_ac_r, e.f_ac_l, e.f_ac_r, e.v_inv1, e.v_inv2, e.v_inv3);
+  KEEP(e.soc_main, e.soc_aux, e.soc_stby, e.a_main, e.a_aux, e.a_stby, e.a_gen1, e.a_gen2, e.load_ac1, e.load_ac2, e.dc_gen_on, e.ac_gen_on, e.dc_ext, e.ac_ext, e.tied);
+  KEEP(e.v_hot_main, e.v_hot_aux, e.v_hot_stby, e.v_ac115, e.v_ac26, e.a_tru, e.a_apu_gen, e.a_ext, e.apu_gen_on, e.tru_on, e.ac_tied, e.shed_dc, e.shed_ac);
+  KEEP(charge_t, dc_gen_ok, dc_rt, ac_rt, ext_rt, apu_rt, bus_t, sec_t, v_tru, lim_t, bus_fault, bus_lock, sec_dead, sec_fuse, ext_trip, SX.batt_t);
+  KEEP(np_ok, np_full, np_lo, gen_seen, iso_arm, bat_iso, main_dead, iso_gnd);
+  if (k.gnd) KEEP(g_conn, g_hand);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

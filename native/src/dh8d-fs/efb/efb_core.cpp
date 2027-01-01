@@ -11,6 +11,7 @@
 #include "../../sys/avx/fms_ctx.h"
 
 namespace dh8d {
+extern int g_fms_apu;   // apu.cpp
 namespace efb {
 
 static const Settings kSetDefaults = {"", 0, -1, 0, 1.0, 84, 13, 0, 2, 0, {0, 0}, 1, 5, 2, 1.0, 1.0, 1.0, 0, 0};
@@ -154,8 +155,8 @@ int settings_text(char *b, int n) {
                        SET.yoke_hide[0], SET.yoke_hide[1], SET.bright_auto, SET.wallpaper, SET.accent, SET.vol_all, SET.vol_eng, SET.vol_env,
                        SET.sync_baro, SET.sync_lights, SET.rnd_excl, SET.rnd_multi, SET.fail_instr, SET.fail_escal, SET.fd_single, SET.bright_auto, SET.steep, SET.plate, SET.spd_hide ? 0 : 1, SET.card_hide ? 0 : 1, SET.sync_mins, SET.yoke_wear, SET.cab_always, SET.cab_enable, SET.cab_cover, SET.cab_pack, SET.mtop);
   if (k < 0 || k >= n) return k;
-  const int m = k + std::snprintf(b + k, n - k, "ext_halogen=%d\ngnd_stby=%d\ncab_warm=%d\ncab_acc_lvl=%.2f\ncab_mus_auto=%d\ncab_music=%d\ncab_mus_vol=%.2f\nnws_yaw=%d\nyoke_clip=%d\nyoke_hub=%d\ncab_accent=%s\n", SET.ext_hal, SET.gnd_stby,
-                                  SET.cab_warm, SET.cab_acc_lvl, SET.cab_mus_auto, SET.cab_mus, SET.cab_mus_vol, SET.nws_yaw, SET.clip_hide ? 0 : 1, SET.hub_blk, SET.cab_accent);
+  const int m = k + std::snprintf(b + k, n - k, "ext_halogen=%d\npos_lts=%d\ngnd_stby=%d\ncab_warm=%d\ncab_acc_lvl=%.2f\ncab_mus_auto=%d\ncab_music=%d\ncab_mus_vol=%.2f\nnws_yaw=%d\nyoke_clip=%d\nyoke_hub=%d\nfms_apu=%d\ncab_accent=%s\n", SET.ext_hal, SET.pos_sec, SET.gnd_stby,
+                                  SET.cab_warm, SET.cab_acc_lvl, SET.cab_mus_auto, SET.cab_mus, SET.cab_mus_vol, SET.nws_yaw, SET.clip_hide ? 0 : 1, SET.hub_blk, SET.fms_apu, SET.cab_accent);
   if (m >= n) return m;
   const int q = m + thr::cfg_text(b + m, n - m);
   return q < n ? q + clv::cfg_text(b + q, n - q) : q;
@@ -187,7 +188,7 @@ int settings_line(char *l) {
   {
     if (!std::strcmp(l, "sb_id")) { std::snprintf(SET.sb_id, sizeof SET.sb_id, "%s", e); r = 2; }
     else if (!std::strcmp(l, "units_lb")) SET.units_lb = std::atoi(e) ? 1 : 0;
-    else if (!std::strcmp(l, "load_state")) SET.def_state = clamp(std::atoi(e), -1, 2);
+    else if (!std::strcmp(l, "load_state")) { const int v = std::atoi(e); SET.def_state = v >= LOAD_SLOT && v < LOAD_SLOT + SLOT_N ? v : (int)clamp(v, -1, 2); }
     else if (!std::strcmp(l, "def_state")) { const int v = clamp(std::atoi(e), 0, 2); SET.def_state = v > 0 ? v : -1; }   // older file
     else if (!std::strcmp(l, "dark")) SET.dark = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "bright")) SET.bright = clamp(std::atof(e), 0.05, 1);
@@ -211,6 +212,8 @@ int settings_line(char *l) {
     else if (!std::strcmp(l, "sync_lights")) SET.sync_lights = clamp(std::atoi(e), 0, 2);
     else if (!std::strcmp(l, "fd_single")) SET.fd_single = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "mtop")) SET.mtop = std::atoi(e) ? 1 : 0;
+    else if (!std::strcmp(l, "fms_apu")) SET.fms_apu = std::atoi(e) ? 1 : 0;
+    else if (!std::strcmp(l, "pos_lts")) SET.pos_sec = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "nws_yaw")) SET.nws_yaw = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "steep")) SET.steep = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "plate")) { SET.plate = std::atoi(e); if (SET.plate < 0 || SET.plate > 2) SET.plate = 0; }
@@ -389,6 +392,7 @@ static void update() {
   maint_update();
   perf_publish();
   { static int fc = -1; if (fc != SET.fd_single) { fc = SET.fd_single; lset("DH8D_FD_SINGLE_CUE", fc); } }   // FD_CUE: PFD FD type, on change
+  g_fms_apu = SET.fms_apu;
   { static int st = -1; if (st != SET.mtop) { st = SET.mtop; lset("DH8D_OPT_MTOP", st); } }   // MTOP key fitted
   { static int ny = -1; if (ny != SET.nws_yaw) { ny = SET.nws_yaw; lset("DH8D_OPT_NWS_YAW", ny); } }   // axis of the nose-wheel steering
   { static int st = -1; if (st != SET.steep) { st = SET.steep; lset("DH8D_OPT_STEEP", st); } }   // FLAP 35 APPROACH switchlight installed
@@ -398,6 +402,7 @@ static void update() {
   { static int cc = -1; if (cc != SET.cab_cover) { cc = SET.cab_cover; lset("DH8D_CAB_COVER", cc); } }   // head rest covers
   { static int cw = -1; if (cw != SET.cab_warm) { cw = SET.cab_warm; lset("DH8D_CAB_NIGHT", cw); } }   // white or warm cabin light
   { static int ca = -1; if (ca != SET.cab_always) { ca = SET.cab_always; lset("DH8D_CAB_ALWAYS", ca); } }   // passenger cabin
+  { static int ps = -1; if (ps != SET.pos_sec) { ps = SET.pos_sec; lset("DH8D_OPT_POS_SEC", ps); } }
   { static int eh = -1; if (eh != SET.ext_hal) { eh = SET.ext_hal; lset("DH8D_OPT_LDG_HAL", eh); lset("DH8D_OPT_TAXI_HAL", eh); } }
   { static int gs = -1; if (gs != SET.gnd_stby) { gs = SET.gnd_stby; lset("DH8D_OPT_GND_STBY", gs); } }
   { static int yc = -1; if (yc != SET.clip_hide) { yc = SET.clip_hide; lset("DH8D_OPT_YOKECLIP", yc ? 0 : 1); } }   // clipboards on the control wheels
@@ -416,6 +421,14 @@ static void update() {
   if (!g_spawn_done && now() > g_spawn_at) {
     g_spawn_done = true;
     const char *why = nullptr;
+    if (SET.def_state >= LOAD_SLOT) {
+      const int n = SET.def_state - LOAD_SLOT;
+      const bool rwy = (a_comb1.get() > 0.5 || a_comb2.get() > 0.5) && std::lround(lget("DH8D_SPAWN")) == 3;
+      if (slot_info(n).pos && state_busy()) state_cancel();                       // the aircraft goes to its own place: no take-off set-up here
+      if (rwy && !slot_info(n).pos) toast(T_INFO, "%s not loaded: runway start, the aircraft stays ready for takeoff", slot_name(n));
+      else if (slot_can_load(n, &why)) { toast(T_INFO, "Aircraft loaded: %s", slot_name(n)); slot_load(n); }
+      else toast(T_INFO, "%s not loaded: %s", slot_name(n), why ? why : "not possible now");
+    }
     if (SET.def_state >= 0 && SET.def_state < ST_N) {
       const bool rwy = (a_comb1.get() > 0.5 || a_comb2.get() > 0.5) && std::lround(lget("DH8D_SPAWN")) == 3;
       if (!rwy && state_can_apply(SET.def_state, &why)) {

@@ -37,6 +37,7 @@ const Page *page_find_base(const char *name) {
 
 // ---------------------------------------------------------------- messages
 static int msg_seq = 0;
+void msg_seq_min(int seq) { if (seq > msg_seq) msg_seq = seq; }
 void msg_add(const char *text, int lvl) {
   msg_seq++;
   Fms &f = *CUR;
@@ -59,8 +60,50 @@ bool msg_is_dl(const Msg &m) {
          std::strstr(x, "WX") || std::strstr(x, "ATIS");
 }
 int msg_new_count() { int n = 0; for (int i = 0; i < CUR->nmsgs; i++) if (CUR->msgs[i].new_) n++; return n; }
+// an entry that is not accepted: no text, the entered value flashes in its field, then the former value is back
+static const char BAD_ENTRY[] = "INVALID ENTRY";
+bool bad_entry() { return UI.err == BAD_ENTRY; }
+const char *ent_text(const char *value) { return !UI.buf.empty() ? UI.buf.c() : bad_entry() && !UI.bad.empty() ? UI.bad.c() : value; }   // text of the field with the cursor
+bool ent_lit() { return !bad_entry() || std::fmod(3 - UI.err_t, 0.5) < 0.3; }
 void flash(const char *text) { UI.err = text; UI.err_t = 3; dlog(1, "CDU: %s", text); }
 
+// ---------------------------------------------------------------- an entry that waits for the simulator's data base
+static struct { char id[8] = "", rg[4] = ""; bool again = false; } SRCH;   // again: the entry is being finished, nothing is asked a second time
+static const char AWY_WAIT[] = "*AWY";
+bool search_open() { return SRCH.id[0] != 0; }
+void search_clear() { SRCH.id[0] = 0; }
+bool sim_search(const char *id, const char *region, const char **err) {
+  const int k = (int)std::strlen(id);
+  if (k < 2 || k > 5 || !navdb::idx_ready()) return false;
+  for (int i = 0; i < k; i++) if (!((id[i] >= 'A' && id[i] <= 'Z') || (id[i] >= '0' && id[i] <= '9'))) return false;
+  if (!region[0]) {
+    Wpt w; if (pilot_find(id) || (k == 4 && get_airport(id, &w))) return false;
+    if (!navdb::area_only()) { const navdb::Rec *r[1]; if (navdb::lookup(id, r, 1) > 0) return false; }   // the lists hold the whole world
+  }
+  if (!SRCH.again) navdb::want_fix(id, region, true);
+  if (!navdb::fix_searching(id, region)) return false;
+  if (!SRCH.id[0]) { std::snprintf(SRCH.id, sizeof SRCH.id, "%s", id); std::snprintf(SRCH.rg, sizeof SRCH.rg, "%s", region); }
+  *err = "SEARCHING...";
+  return true;
+}
+bool sim_search_airway(const char **err) { (void)err; std::snprintf(SRCH.id, sizeof SRCH.id, "%s", AWY_WAIT); SRCH.rg[0] = 0; return true; }
+static bool search_busy() { return streq(UI.srch_id, AWY_WAIT) ? !navdb::awy_ready() : navdb::fix_searching(UI.srch_id, UI.srch_rg); }
+static bool is_wait_text(const char *t) { return streq(t, "SEARCHING...") || streq(t, "AIRWAYS LOADING"); }
+void press(const char *key);
+void search_tick(double dt) {
+  if (!UI.srch) return;
+  UI.srch_t += dt;
+  const bool same = UI.page == UI.srch_page.c() && UI.sub == UI.srch_sub && UI.cur == UI.srch_cur.c() && streq(UI.buf.c(), UI.srch_buf.c());
+  if (!same) { UI.srch = false; if (is_wait_text(UI.err.c())) UI.err = ""; return; }   // the pilot went on with something else
+  if (search_busy() && UI.srch_t < 45) return;
+  const bool dead = search_busy();
+  UI.srch = false; UI.err = "";
+  if (dead) { flash(streq(UI.srch_id, AWY_WAIT) ? "AIRWAYS LOADING" : "NOT IN DATA BASE"); return; }
+  const S16 key = UI.srch_key;
+  SRCH.again = true; press(key.c()); SRCH.again = false;
+}
+
+bool page_new = false;
 void goto_page(const char *name, int sub, bool keep) {
   const Page *p = page_find(name);
   if (!p) { flash("NOT AVAILABLE"); return; }
@@ -68,14 +111,14 @@ void goto_page(const char *name, int sub, bool keep) {
     if (UI.nstack == 12) { for (int i = 0; i < 11; i++) UI.stack[i] = UI.stack[i + 1]; UI.nstack = 11; }
     UI.stack[UI.nstack].page = UI.page; UI.stack[UI.nstack].sub = UI.sub; UI.nstack++;
   }
-  UI.page = name; UI.sub = sub ? sub : 1; UI.cur = ""; UI.buf = ""; UI.del_armed = 0;
+  UI.page = name; UI.sub = sub ? sub : 1; UI.cur = ""; UI.buf = ""; UI.del_armed = 0; page_new = !sub;
   if (p->open) p->open();
   dlog(1, "PAGE %s %d", name, UI.sub);
 }
 void go_back() {
   if (UI.nstack <= 0) return;
   UI.nstack--;
-  UI.page = UI.stack[UI.nstack].page; UI.sub = UI.stack[UI.nstack].sub; UI.cur = ""; UI.buf = ""; UI.del_armed = 0;
+  UI.page = UI.stack[UI.nstack].page; UI.sub = UI.stack[UI.nstack].sub; UI.cur = ""; UI.buf = ""; UI.del_armed = 0; page_new = false;
   const Page *p = page_find(UI.page.c());
   if (p && p->open) p->open();
 }
@@ -148,12 +191,12 @@ void FLD(View &v, int r, int c, const char *s, int col, const char *id, int w, b
   bool active = id && cur_is(id);
   const char *str = s ? s : "";
   if (active) {
-    if (!UI.buf.empty()) str = UI.buf.c();
+    str = ent_text(str);
     int l = slen(str); if (w < l) w = l;
     str = F("%s%*s", str, w - l, "");
   }
   if (right) c = 25 - slen(str);
-  V_put(v, r, c, str, col, false, active);
+  V_put(v, r, c, str, col, false, active && ent_lit());
 }
 bool leg_data(const Wpt *a, const Wpt *b, double *crs, double *dist) {
   if (!a || !b) return false;
@@ -531,6 +574,11 @@ int fpl_wpt_list(int from, int *out, int max) {
   for (int k = from; k <= FPL.n && n < max; k++) if (IT(k).t == IT_WPT) out[n++] = k;
   return n;
 }
+int fpl_wpt_page(int per) {
+  int l[MAXI]; const int n = fpl_wpt_list(1, l, MAXI), ti = to_index();
+  if (ti) for (int i = 0; i < n; i++) if (l[i] >= ti) return i / per + 1;
+  return 1;
+}
 static int holdfix_n() { int l[MAXI]; int n = fpl_wpt_list(0, l, MAXI); int p = (n + 6) / 7; return p < 1 ? 1 : p; }
 static void holdfix_open() { UI.cur = "fix"; UI.buf = ""; }
 static void holdfix_build(View &v, int sub) {
@@ -766,11 +814,13 @@ static int sxtk_fields(const char *id, int op, const char *b, const char **err) 
 }
 
 // ---------------------------------------------------------------- D TO
-static void dto_open() { CTX.dto_dir = "AUTO"; UI.cur = "dto"; UI.buf = ""; }
+// the list holds every waypoint of the plan, the ones already passed too, and opens on the page with the TO waypoint
+static int dto_n() { int l[MAXI]; const int p = (fpl_wpt_list(1, l, MAXI) + 6) / 7; return p < 1 ? 1 : p; }
+static void dto_open() { CTX.dto_dir = "AUTO"; UI.cur = "dto"; UI.buf = ""; if (page_new) UI.sub = fpl_wpt_page(7); }
 static void dto_build(View &v, int sub) {
   v.title = "D TO";
   T(v, 2, 4, "DIRECT", C_G); FLD(v, 2, 12, "", C_G, "dto", 6);
-  int l[MAXI]; int n = fpl_wpt_list(0, l, MAXI);
+  int l[MAXI]; int n = fpl_wpt_list(1, l, MAXI);
   int ti = to_index();
   for (int i = 1; i <= 7; i++) {
     int idx = (sub - 1) * 7 + i; if (idx > n) break;
@@ -813,14 +863,7 @@ static int dto_fields(const char *id, int op, const char *b, const char **err) {
 // ---------------------------------------------------------------- FPL
 int fpl_rows(int *out, int max) {
   int n = 0;
-  bool comp = CTX.fpl_mode == "COMPRESSED";
-  for (int k = 1; k <= FPL.n && n < max - 1; k++) {
-    const Item &it = IT(k);
-    if (comp && it.t == IT_WPT && !it.via.empty() && it.via != "DIR" && it.proc.empty()) {
-      bool nxsame = k + 1 <= FPL.n && IT(k + 1).via == it.via;
-      if (!nxsame) out[n++] = k;
-    } else out[n++] = k;
-  }
+  for (int k = 1; k <= FPL.n && n < max - 1; k++) out[n++] = k;
   out[n++] = FPL.n + 1;
   return n;
 }
@@ -866,8 +909,6 @@ static void fpl_build(View &v, int sub) {
           else { const char *ll = latlon_txt(it.w.lat, it.w.lon); T(v, r, 12, sub_s(ll, 1, 8), col, true); T(v, r - 1, 12, sub_s(ll, 10), col, true); }
         } else if (streq(mode, "PPOS")) {
           if (!flt) { Wpt p = pos_wpt(); double c, d; leg_data(&p, &it.w, &c, &d); TR(v, r - 1, crs_deg(c), col, true, 8); TR(v, r - 1, F("%sNM", fmt_dist(d)), col, true, 17); }
-        } else if (streq(mode, "CLEARANCE")) {
-          T(v, r - 1, 3, it.via.empty() ? "DIR" : it.via.c(), col, true);
         } else if (a && it.proc == "RWYDEP") {
         } else if (a) {
           const char *lbl = !it.proc.empty() ? leg_label(&it, DEGS) : nullptr;
@@ -1009,6 +1050,87 @@ static int fpl_fields(const char *id, int op, const char *b, const char **err) {
   return 1;
 }
 
+// COMPRESS: nine lines of the plan on a page, small, with the altitude constraints (a window: lower limit, then the upper one).  To look at only.
+static int fplcomp_n() { int p = (FPL.n + 8) / 9; return p < 1 ? 1 : p; }
+static void fplcomp_build(View &v, int sub) {
+  v.title = "COMPRESS"; v.tgap = 2; v.pgfmt = "%d/%2d";
+  const int ti = to_index();
+  for (int i = 1; i <= 9; i++) {
+    const int k = (sub - 1) * 9 + i, r = i + 2;
+    if (k > FPL.n) break;
+    const Item &it = IT(k);
+    T(v, r, 1, num2(k), C_G, true);
+    if (k == ti) T(v, r, 3, ">", C_G, true);
+    if (it.t != IT_WPT) { T(v, r, 4, !it.label.empty() ? it.label.c() : it.t == IT_DISC ? "DISC" : it.t == IT_EOA ? "EOA" : "(HOLD)", C_G, true); continue; }
+    const bool nxh = k + 1 <= FPL.n && IT(k + 1).t == IT_HOLD;
+    T(v, r, 4, F("%s%s", it.proc == "RWYDEP" && FPL.has_orig ? FPL.orig.id.c() : it.w.id.c(), (it.ovfly || nxh) ? "*" : ""), k == ti ? C_M : C_G, true);
+    const Cons &c = it.alt;
+    if (!c.has()) continue;
+    if (c.d == 'B') { TR(v, r, F("%c%s", ARR_U, fmt_alt(c.a2, FPL.ta)), C_G, true, 18); T(v, r, 19, F("%c%s", ARR_D, fmt_alt(c.a1, FPL.ta)), C_G, true); }
+    else TR(v, r, F("%c%s", c.d == '+' ? ARR_U : c.d == '-' ? ARR_D : '@', fmt_alt(c.a1, FPL.ta)), C_G, true, 18);
+  }
+}
+void fpl_compressed() { const int ti = to_index(); goto_page("FPLCOMP", ti ? (ti - 1) / 9 + 1 : 1); }   // opens on the page with the TO waypoint
+
+// FPL CLR: the plan as it is read in a clearance: airport, runway.SID.transition, airways with their last waypoint, transition.STAR,
+// transition.approach.  Each line has the way to it above it.  Holds and the missed approach are no part of a clearance.  To look at only.
+struct ClrLine { int k; S32 via; };
+static ClrLine s_clr[MAXI + 1];
+static int clr_lines() {
+  int n = 0; char grp = 0, in = 0; bool gap = false, rwy = false;   // grp: kind of the last line while waypoints can still join it; in: procedure begun
+  auto line = [&](int k, char g, const char *via) {
+    if (n && g && grp == g && s_clr[n - 1].via == via) s_clr[n - 1].k = k;
+    else { s_clr[n].k = k; s_clr[n].via = via; n++; }
+    grp = g; gap = rwy = false;
+  };
+  auto dots = [](const char *a, const char *b, const char *c) { S32 s; for (int i = 0; i < 3; i++) { const char *x = i == 0 ? a : i == 1 ? b : c; if (*x) { if (!s.empty()) s.cat("."); s.cat(x); } } return s; };
+  for (int k = 1; k <= FPL.n; k++) {
+    const Item &it = IT(k);
+    if (it.t == IT_DISC) { line(k, 0, ""); in = 0; gap = true; continue; }
+    if (it.t != IT_WPT || it.proc == "MAP") continue;
+    const bool star = it.proc == "STAR", app = it.proc == "APP";
+    if (it.proc == "ORIG" || it.proc == "RWYDEP") line(k, 0, "");
+    else if (it.proc == "SID" && !FPL.dep.sid.empty()) {
+      const char *rw = FPL.dep.rwy.c();
+      line(k, 'S', dots(starts(rw, "RW") ? rw + 2 : rw, FPL.dep.sid.c(), FPL.dep.trans.c()).c());
+    } else if ((star && !FPL.arr.star.empty()) || (app && !FPL.arr.app.empty())) {
+      const char g = star ? 'T' : 'A';
+      const S16 name = star ? FPL.arr.star : S16(app_name(FPL.arr.app.c()));
+      if (in != g) {
+        in = g;
+        int q = k + 1; while (q <= FPL.n && IT(q).t == IT_HOLD) q++;
+        if (q <= FPL.n && IT(q).t == IT_WPT && IT(q).proc == it.proc) {   // the first waypoint still ends the way to the procedure
+          if (app && grp == 'T' && !gap) s_clr[n - 1].k = k;
+          else { const bool awy = !it.via.empty() && !(it.via == name) && it.via != "DIR"; line(k, awy ? 'W' : 0, awy ? it.via.c() : gap ? "" : "DIR"); }
+          grp = 0; continue;
+        }
+      }
+      line(k, g, dots(star ? FPL.arr.trans.c() : FPL.arr.apptrans.c(), name.c(), "").c());
+    } else if (it.proc == "DEST") line(k, 0, (grp == 'A' || rwy || gap) ? "" : "DIR");
+    else if (it.proc == "RWYARR") { line(k, 0, gap ? "" : "DIR"); rwy = true; }
+    else { const bool awy = it.proc.empty() && !it.via.empty() && it.via != "DIR"; in = 0; line(k, awy ? 'W' : 0, awy ? it.via.c() : gap ? "" : "DIR"); }
+  }
+  return n;
+}
+static int fplclr_n() { int p = (clr_lines() + 4) / 5; return p < 1 ? 1 : p; }
+static void fplclr_build(View &v, int sub) {
+  v.title = "FPL CLR"; v.tgap = 2; v.pgfmt = "%d/%2d";
+  const int n = clr_lines(), ti = to_index();
+  for (int i = 1; i <= 5; i++) {
+    const int j = (sub - 1) * 5 + i - 1, r = 2 * i + 1;
+    if (j >= n) break;
+    const Item &it = IT(s_clr[j].k);
+    const bool first = it.proc == "ORIG" || it.proc == "RWYDEP";
+    const char *via = s_clr[j].via.c();
+    if (j && IT(s_clr[j - 1].k).proc == "RWYDEP" && FPL.dep.sid.empty()) via = F("%s.%s", FPL.dep.rwy.c() + (starts(FPL.dep.rwy.c(), "RW") ? 2 : 0), via);   // runway without a SID
+    if (*via) T(v, r - 1, 6, via, C_G, true);
+    T(v, r, 1, num2(s_clr[j].k), C_G, true);
+    T(v, r, 4, it.t == IT_WPT ? (first && FPL.has_orig ? FPL.orig.id.c() : it.w.id.c()) : !it.label.empty() ? it.label.c() : "DISC", C_G);
+    if (it.t == IT_WPT && !first && !is_floating(&it)) T(v, r, 13, fpl_eta_txt(s_clr[j].k, ti), C_G, true);
+  }
+}
+void fpl_clearance() { goto_page("FPLCLR"); }
+
 static void fplsum_build(View &v, int) {
   v.title = "FPL SUMMARY"; v.nopage = true;
   LB(v, 2, 1, "DEPART"); LBR(v, 2, "ARRIVE");
@@ -1043,8 +1165,8 @@ static void fplmenu_build(View &v, int sub) {
   v.title = "FPL MENU";
   const char *m = CTX.fpl_mode.c();
   if (sub == 1) {
-    PL(v, 3, "COMPRESSED", streq(m, "COMPRESSED") ? C_C : C_W); PR(v, 3, "STORE FPL");
-    PL(v, 5, "CLEARANCE", streq(m, "CLEARANCE") ? C_C : C_W); if (xfill_avail("FPL")) PR(v, 5, "XFILL FPL");
+    PL(v, 3, "COMPRESSED"); PR(v, 3, "STORE FPL");
+    PL(v, 5, "CLEARANCE"); if (xfill_avail("FPL")) PR(v, 5, "XFILL FPL");
     PL(v, 7, "PPOS TO WPT", streq(m, "PPOS") ? C_C : C_W); PR(v, 7, "RAIM PRED", C_C);
     PL(v, 9, "DEPART"); PR(v, 9, "ARRIVE");
     PL(v, 11, CTX.clr_armed ? "CONFIRM DEL" : "DELETE FPL", CTX.clr_armed ? C_Y : C_W); PR(v, 11, "RETURN");
@@ -1059,8 +1181,8 @@ static void fpl_mode_set(const char *m) { if (CTX.fpl_mode == m) CTX.fpl_mode = 
 static void fplmenu_lsk(char s, int r, int sub) {
   if (sub == 1) {
     if (s == 'L') {
-      if (r == 1) fpl_mode_set("COMPRESSED");
-      else if (r == 2) fpl_mode_set("CLEARANCE");
+      if (r == 1) fpl_compressed();
+      else if (r == 2) fpl_clearance();
       else if (r == 3) fpl_mode_set("PPOS");
       else if (r == 4) goto_page("DEPART");
       else if (r == 5) {
@@ -1106,12 +1228,14 @@ static const Page P_HOLDFIX = {"HOLDFIX", holdfix_n, holdfix_build, holdfix_lsk,
 static const Page P_HOLD = {"HOLD", hold_n, hold_build, hold_lsk, hold_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, hold_fields};
 static const Page P_PVOR = {"PVOR", nullptr, pvor_build, pvor_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, pvor_fields};
 static const Page P_SXTK = {"SXTK", nullptr, sxtk_build, sxtk_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, sxtk_fields};
-static const Page P_DTO = {"DTO", holdfix_n, dto_build, dto_lsk, dto_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, dto_fields};
+static const Page P_DTO = {"DTO", dto_n, dto_build, dto_lsk, dto_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, dto_fields};
 static const Page P_FPL = {"FPL", fpl_n, fpl_build, fpl_lsk, nullptr, "FPLMENU", nullptr, fpl_prevnext, nullptr, nullptr, nullptr, fpl_fields};
+static const Page P_FPLCOMP = {"FPLCOMP", fplcomp_n, fplcomp_build, nullptr, nullptr, "FPLMENU", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+static const Page P_FPLCLR = {"FPLCLR", fplclr_n, fplclr_build, nullptr, nullptr, "FPLMENU", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 static const Page P_FPLSUM = {"FPLSUM", nullptr, fplsum_build, nullptr, nullptr, nullptr, nullptr, fplsum_prevnext, nullptr, nullptr, nullptr, nullptr};
 static const Page P_FPLMENU = {"FPLMENU", two, fplmenu_build, fplmenu_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, fplmenu_fields};
 void pages_register_1() {
-  const Page *L[] = {&P_INIT, &P_STBY, &P_NAV, &P_HDG, &P_MNVR, &P_HOLDFIX, &P_HOLD, &P_PVOR, &P_SXTK, &P_DTO, &P_FPL, &P_FPLSUM, &P_FPLMENU};
+  const Page *L[] = {&P_INIT, &P_STBY, &P_NAV, &P_HDG, &P_MNVR, &P_HOLDFIX, &P_HOLD, &P_PVOR, &P_SXTK, &P_DTO, &P_FPL, &P_FPLCOMP, &P_FPLCLR, &P_FPLSUM, &P_FPLMENU};
   for (auto p : L) pages_register(p);
 }
 
@@ -1126,8 +1250,19 @@ static int page_n(const Page *p) { return p->n ? p->n() : 1; }
 void key_log(const char *key);
 static void press_key(const char *key);
 void press(const char *key) {
-  const S16 pg = UI.page, c0 = UI.cur; const int sub = UI.sub;
+  const S16 pg = UI.page, c0 = UI.cur; const int sub = UI.sub; const Str<32> b0 = UI.buf;
+  search_clear();
+  if (bad_entry()) UI.err = "";
+  UI.bad = "";
   press_key(key);
+  if (search_open() && UI.page == pg.c() && UI.sub == sub) {   // the simulator is being asked: the entry stays and is finished with the answer
+    UI.cur = c0; UI.buf = b0; UI.err_t = 60; if (!is_wait_text(UI.err.c())) UI.err = "SEARCHING...";   // some pages have a text of their own for "not found"
+    UI.srch = true; UI.srch_page = pg; UI.srch_sub = sub; UI.srch_cur = c0; UI.srch_buf = b0; UI.srch_key = key; UI.srch_t = 0;
+    std::snprintf(UI.srch_id, sizeof UI.srch_id, "%s", SRCH.id); std::snprintf(UI.srch_rg, sizeof UI.srch_rg, "%s", SRCH.rg);
+    search_clear();
+    return;
+  }
+  search_clear();
   if (!has_cur() || UI.page != pg.c() || (UI.cur == c0.c() && UI.sub == sub)) return;
   const Page *p = page_find(UI.page.c());
   if (!p || !p->build) return;
@@ -1237,6 +1372,7 @@ static void press_key(const char *key) {
   }
   if (streq(key, "back")) {
     if (!UI.buf.empty()) UI.buf.s[UI.buf.len() - 1] = 0;
+    else if (fuel_sync()) UI.cur = "";
     else {
       if (has_cur()) {
         const S16 c0 = UI.cur; UI.cur = ""; UI.del_armed = 0;
@@ -1256,7 +1392,7 @@ static void press_key(const char *key) {
         Str<32> b = UI.buf; S16 cur_before = UI.cur;
         const char *err = nullptr;
         int res = p->field(cur_before.c(), FE_ENTER, b.c(), &err);
-        if (res == 0) { flash(err ? err : "INVALID ENTRY"); UI.buf = ""; }
+        if (res == 0) { flash(err ? err : BAD_ENTRY); UI.bad = b; UI.buf = ""; }
         else if (res > 0) { if (UI.cur == cur_before) UI.cur = ""; UI.buf = ""; }
         if (res >= 0) dlog(1, "ENTER %s.%s '%s' -> %s", UI.page.c(), cur_before.c(), (cur_before == "logon" || cur_before == "sbid") ? "***" : b.c(), res ? "ok" : "false");
       }

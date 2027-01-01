@@ -757,6 +757,12 @@
 				<EMISSIVE_CODE>(A:LIGHT POTENTIOMETER:57, percent over 100) 0 max 1 min</EMISSIVE_CODE>
 			</UseTemplate>
 		</Component>
+		<Component ID="EMI_X_TIP_lamp2" Node="X_TIP_lamp2">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<DONT_OVERRIDE_BASE_EMISSIVE>True</DONT_OVERRIDE_BASE_EMISSIVE>
+				<EMISSIVE_CODE>(A:LIGHT POTENTIOMETER:44, percent over 100) 0 max 1 min</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
 		<Component ID="VIS_X_LAMP_NAV_T" Node="X_LAMP_NAV_T">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
 				<VISIBILITY_CODE>(A:LIGHT POTENTIOMETER:52, percent over 100) 0.02 &gt;</VISIBILITY_CODE>
@@ -1129,7 +1135,7 @@
 		</Component>
 		<Component ID="VIS_X_RFL_HOSE" Node="X_RFL_HOSE">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_RFL_HOSE, number) 0 &gt; (A:SIM ON GROUND, bool) and</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_RFL_HOSE, number) 0 &gt; (A:SIM ON GROUND, bool) and (L:DH8D_RFL_DOOR_P, number) 0.002 &gt; and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="EMI_X_RFL_LT_MV" Node="X_RFL_LT_MV">
@@ -5318,5 +5324,15 @@
 			</UseTemplate>
 		</Component>
 		<!-- FIRE 3D end -->
+		<Component ID="VIS_X_GND_air" Node="X_GND_air">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code">
+				<VISIBILITY_CODE>(L:DH8D_GND_AIR) 0 &gt; (A:SIM ON GROUND, bool) and</VISIBILITY_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="VIS_X_GND_air_port" Node="X_GND_air_port">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code">
+				<VISIBILITY_CODE>(L:DH8D_GND_AIR) 0 &gt; (A:SIM ON GROUND, bool) and</VISIBILITY_CODE>
+			</UseTemplate>
+		</Component>
 	</Behaviors>
 </ModelInfo>

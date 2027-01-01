@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "efb/efb.h"
 #include "sound_mech.gen.h"
 
@@ -23,6 +24,10 @@ static void update() {
   if (pos != was || t_run < 2.0) lvs(id_pos, pos);
   if ((t_pax += dt()) > 0.5) { t_pax = 0; efb::LbLive l; efb::lb_live(l); lvs(id_pax, l.pax); }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(fd_door) { k.lvar("wanted", id_cmd); KEEP(pos); }
+// ---- end of state slots
 
 }  // namespace fddoor
 }  // namespace dh8d

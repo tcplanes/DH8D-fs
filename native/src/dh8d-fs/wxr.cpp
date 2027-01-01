@@ -1,4 +1,5 @@
 #include "rec.h"
+#include "keep.h"
 #include "cb.h"
 
 namespace dh8d {
@@ -69,6 +70,10 @@ static void update() {
   lvs(lv_state, WXR.state); lvs(lv_tilt, WXR.tilt); lvs(lv_gain, gain * 100); lvs(lv_var, var ? 1 : 0);
   lvs(lv_gnd, gnd_on ? 1 : 0); lvs(lv_rct, WXR.rct ? 1 : 0); lvs(lv_tgt, WXR.tgt ? 1 : 0); lvs(lv_stab, WXR.stab_off ? 1 : 0); lvs(lv_sect, WXR.sect ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(wxr) { KEEP(WXR.state, WXR.warm_t, WXR.tilt, WXR.gain, WXR.var_gain, WXR.rct, WXR.tgt, WXR.stab_off, WXR.sect, was_on, warm, gnd_on, stab_l, off_t); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

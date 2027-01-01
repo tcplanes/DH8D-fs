@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "nav.h"
 #include "cb.h"
 
@@ -120,6 +121,12 @@ static void update() {
   } else NAUX.marker = (pwr1 || pwr2) ? (int)a_mkr.get() : 0;
   kev_once("MARKER_BEACON_SENSITIVITY_HIGH", NAUX.mkr_hi ? 1 : 0, k_mkr);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(nav) {
+  KEEP(NAUX.adf_mode, NAUX.adf_bfo, NAUX.adf_half_khz, NAUX.mkr_hi, NAUX.dme_hold, NAUX.dme_hold_mhz, held_lat, held_lon);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

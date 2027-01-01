@@ -722,7 +722,7 @@ __attribute__((visibility("default"), export_name("dh8defb_smoke_cfg"))) void dh
   if (mode == 2) {
     dh8d::efb::Settings &s = dh8d::efb::SET;
     s.sb_id[0] = 0; s.units_lb = 0; s.def_state = -1; s.dark = 0; s.bright = 1; s.pax_kg = 84; s.bag_kg = 13; s.rnd_fail = 0; s.wt_var = 2;
-    s.baro_in = 0; s.bright_auto = 0; s.wallpaper = 5; s.accent = 2; s.vol_all = s.vol_eng = s.vol_env = 1; s.sync_baro = s.sync_lights = s.sync_mins = 0; s.cab_enable = 1; s.cab_cover = 0; s.cab_pack[0] = 0; s.cab_warm = 0; s.cab_accent[0] = 0; s.cab_acc_lvl = 0.7; s.cab_mus_auto = 1; s.cab_mus = 1; s.cab_mus_vol = 0.5; s.nws_yaw = 0;
+    s.baro_in = 0; s.bright_auto = 0; s.wallpaper = 5; s.accent = 2; s.vol_all = s.vol_eng = s.vol_env = 1; s.sync_baro = s.sync_lights = s.sync_mins = 0; s.cab_enable = 1; s.cab_cover = 0; s.cab_pack[0] = 0; s.cab_warm = 0; s.cab_accent[0] = 0; s.cab_acc_lvl = 0.7; s.cab_mus_auto = 1; s.cab_mus = 1; s.cab_mus_vol = 0.5; s.nws_yaw = 0; s.pos_sec = 0;
     s.rnd_excl = 0; s.rnd_multi = 0; s.fail_instr = 0; s.fail_escal = 0;
     dh8d::thr::defaults(); dh8d::clv::defaults();
   }

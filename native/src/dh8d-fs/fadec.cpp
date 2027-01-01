@@ -2,6 +2,7 @@
 // from condition lever, engine control panel, uptrim and bleed, FLT IDLE gate in flight, limits and colours for the ED, exceedance record, torque schedule.
 // The power lever is the MSFS throttle; engines.cpp follows the torque schedule computed here (PW.trq_tgt).
 #include "cb.h"
+#include "keep.h"
 #include "dh8d.h"
 #include "pwr.h"
 #include "eng_law.h"
@@ -129,6 +130,7 @@ static int zone_of(double pl) {
   return Z_OVER;
 }
 
+static double rdc_air_t = 0, fi_off_t = 1e9, oil_to_t = 0; static bool rdc_gear_up = false;   // times since the lift-off
 static void update() {
   const double t = dt();
   Eng &en = S.en;
@@ -155,7 +157,7 @@ static void update() {
     // The reduction is for this departure only, MAX / 1020 gives NTOP again afterwards (approach, go-around): it ends in the air when the condition lever
     // of a running engine leaves MAX / 1020 (climb power), when the gear lever goes down again or after 10 min, at the latest at the next touchdown.
     static AV a_gearh{"GEAR HANDLE POSITION", "bool", 0};
-    static double air_t = 0; static bool gear_up = false;
+    double &air_t = rdc_air_t; bool &gear_up = rdc_gear_up;
     const bool gdn = a_gearh.get() > 0.5;
     bool over = false;
     if (S.on_ground) { over = air_t > 30; air_t = 0; gear_up = false; }
@@ -179,7 +181,7 @@ static void update() {
   rias = rias < 0 ? S.ias : rias + (S.ias - rias) * clamp(dt() / 3.0, 0, 1);
 
   {   // a bounce after touchdown keeps the FLT IDLE gate open
-    static double off_t = 1e9;
+    double &off_t = fi_off_t;
     off_t = S.on_ground ? 0 : off_t + dt();
     PW.fi_bounce = !S.on_ground && off_t < 1.5 && S.ra < 15;
   }
@@ -313,7 +315,7 @@ static void update() {
       { const int y = yel(2, st == 1, 1); PW.oilp_state[i] = st == 1 ? y : st; }
       // oil temperature: red above 107 C (125 C on the ground with the lever between DISC and FLT IDLE, 107..125 then yellow) and below -40 C;
       // yellow below the green arc: 0 C, with the propeller heat selected 55 C, 65 C from 3 min after take-off
-      static double to_t = 0;
+      double &to_t = oil_to_t;
       if (i == 0) to_t = S.on_ground ? 0 : to_t + t;
       static int lv_grn = -2; if (lv_grn == -2) lv_grn = lv("DH8D_OIL_T_GRN_LO");
       const bool gnd_idle = S.on_ground && z <= Z_FLIGHT && z >= Z_DISC && pl < PL_FI + 0.01;
@@ -422,6 +424,15 @@ static void update() {
   }
   for (int i = 0; i < 2; i++) lvs(lv_mcp[i], mcp[i] ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(fadec) {
+  KEEP(PW.rating, PW.zone, PW.pl, PW.trq_bug, PW.trq_tgt, PW.rdc_top, PW.mix, PW.uptrim, PW.mtop, PW.mcl_ovr, PW.mcr_ovr, PW.rdc_inop, PW.fi_gate, PW.fi_bounce, PW.mtop_time, PW.to_time);
+  KEEP(PW.ecu_fault, PW.fadec_fail, PW.fadec_idle, PW.starter_exc, PW.shutdown_early);
+  KEEP(S.en.rating, S.en.trq_bug, S.en.np_bug, S.en.uptrim, S.en.af_select, S.en.af_arm, S.en.mtop, S.en.rdc_np_ldg);
+  KEEP(rdc_air_t, rdc_gear_up, fi_off_t, oil_to_t);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

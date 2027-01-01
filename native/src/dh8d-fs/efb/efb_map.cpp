@@ -178,6 +178,21 @@ static int equipment() {
     text(x + 70, y + h / 2 + 7, k ? g ? "AC GPU on" : "AC GPU off" : g ? "DC GPU on" : "DC GPU off", 21, g ? Col{1, 1, 1, 1} : p.text, C, g);
     if (area(x, y - 4, 140, h + 8, k ? "map:gpu:ac" : "map:gpu")) gpu_set(k, !g);
   }
+  // air unit at the right side of the tail: conditioned air behind the packs, held shut by the air of a pack
+  {
+    const bool g = GAIR.conn, shut = g && S.ai.packs, can = g || stopped_on_ground(); const float x = 1176, y = 90, w = 146, h = 42;
+    if (g) line(X(-12.67f), y + h, X(-12.67f), Y(-0.78f), shut ? p.warn : p.ok, 5);
+    rrect(x, y, w, h, 8, g ? p.ok : p.card2); if (!g) rframe(x, y, w, h, 8, p.line, 1.5f);
+    text(x + w / 2, y + h / 2 + 7, g ? "Air unit on" : "Air unit off", 21, g ? Col{1, 1, 1, 1} : can ? p.text : p.sub, C, g);
+    if (shut) text(X(-12.67f) - 12, y + h + 26, "PACKS off", 18, p.warn, R, true); else if (g) textf(X(-12.67f) - 12, y + h + 26, 18, p.sub, R, "%.0f C", GAIR.supply);
+    if (area(x, y - 4, w, h + 8, "map:air")) {
+      if (!can) toast(T_WARN, "Air unit: only with the aircraft stopped on the ground");
+      else {
+        GAIR.conn = !g; lset("DH8D_GND_AIR", g ? 0 : 1);
+        if (g) toast(T_INFO, "Air unit removed"); else if (S.ai.packs) toast(T_WARN, "Air unit connected: select both PACKS off to let it in"); else toast(T_INFO, "Air unit connected");
+      }
+    }
+  }
   // tug
   const bool own = TUG.state != 0, tug = own || gsx_pushing();
   if (tug) line(136, CY, X(ZN) + 4, CY, p.warn, 5);

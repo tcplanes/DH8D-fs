@@ -14,6 +14,7 @@
 //  L:DH8D_RFL_*: DOOR, HOSE, PSI, SEL (-2 REFUEL .. 2 DEFUEL), SW1 / SW2 (0 .. 2), INCR (-1 .. 1), TEST (1 TEST, -1 RESET), GRAV are read and written; Q1 / Q2 / PRESEL, LT (bits:
 //  1 MASTER VALVE CLOSED, 2 / 4 REFUEL SHUTOFF, 8 / 16 DUMP VALVE OPEN), FLOW1 / 2, SPILL, RUN are outputs.
 #include "refuel.h"
+#include "keep.h"
 #include "cb.h"
 #include "sys.h"
 #include "units.h"
@@ -22,6 +23,8 @@
 #include <cstring>
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double fill_to[2] = {0, 0};
 
 Refuel RFL;
 static const double KG_GAL = 3.039, FULL_KG = 2659, FLOW_KG = 125 * KG_GAL / 60;
@@ -121,7 +124,7 @@ static void update() {
   // ---- preselected operation
   const bool pre = r.sel == RS_PRE_REFUEL || r.sel == RS_PRE_DEFUEL, def = r.sel > 0;
   const bool ind[2] = {lvg(lf_qty[0]) < 0.5, lvg(lf_qty[1]) < 0.5};
-  static double tgt[2] = {0, 0};
+  double (&tgt)[2] = fill_to;
   if (r.on && pre && r.armed && !r.run && !k_dir && r.wait > 0 && (r.wait -= t) <= 0) {
     r.wait = -1;
     if (ind[0] && ind[1]) {                                    // without both quantities the computer cannot stop at an amount
@@ -189,6 +192,15 @@ static void update() {
   lvs(lo[3], (r.mv_closed ? 1 : 0) + (r.shut[0] ? 2 : 0) + (r.shut[1] ? 4 : 0) + (r.dump[0] ? 8 : 0) + (r.dump[1] ? 16 : 0));
   lvs(lo[4], r.flow[0]); lvs(lo[5], r.flow[1]); lvs(lo[6], (r.spill[0] ? 1 : 0) + (r.spill[1] ? 2 : 0)); lvs(lo[7], r.run ? 1 : 0); lvs(lo[8], std::fmax(0, r.wait));
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(refuel) {
+  KEEP(fill_to);
+  if (!k.gnd) return;
+  k.block("panel", &RFL, sizeof RFL); KEEP(shown);
+  if (!k.save) for (int i = 0; i < I_N; i++) lvs(li[i], shown[i]);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

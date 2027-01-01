@@ -322,6 +322,7 @@ static void navdata_build(View &v, int sub) {
         if (m) { std::snprintf(a, sizeof a, "%.*s", l, p); std::snprintf(b, sizeof b, "%.*s", m, q); }
       }
     }
+    for (int i = 0; i < 40; i++) { if (a[i] == '/') a[i] = '-'; if (b[i] == '/') b[i] = '-'; }   // 26-NOV-2026 as on INIT
     LB(v, 2, 1, "ACTIVE"); LBR(v, 2, "INACTIVE");
     LB(v, 3, 1, "AIRAC"); T(v, 3, 7, navdb::cycle(), C_G); TR(v, 3, "----", C_G);
     LB(v, 4, 1, "EFFECTIVE"); T(v, 5, 1, a, C_G, true);
@@ -349,10 +350,11 @@ static int navdata_fields(const char *id, int op, const char *b, const char **er
   if (!*b) return 1;
   static Wpt c[32];
   double la = POS.lat, lo = POS.lon;
+  if (sim_search(b, "", err)) return 0;
   int n = lookup_ident(b, &la, &lo, nullptr, c, 32);
   if (n == 0) { Wpt *p = pilot_find(b); if (p) { c[0] = *p; n = 1; } }
   if (n == 0) { static Wpt w, cc[32]; int nc; const char *e; Wpt pw = pos_wpt(); if (make_wpt_from_entry(b, &pw, &w, cc, &nc, &e)) { c[0] = w; n = 1; } }
-  if (n == 0) { *err = "NOT IN DATA BASE"; return 0; }
+  if (n == 0) { *err = search_open() ? "SEARCHING..." : "NOT IN DATA BASE"; return 0; }
   confirm_wpt(c, n, nullptr);
   return 1;
 }
@@ -658,14 +660,14 @@ static void fplmenu_build(View &v, int sub) {
   const char *m = CTX.fpl_mode.c();
   auto opt = [&](int row, const char *txt, const char *mode) { if (streq(m, mode)) T(v, row, 2, txt, C_C, true); else PL(v, row, txt); };
   if (sub == 1) {
-    opt(3, "NORMAL", "NORMAL"); opt(5, "CLEARANCE", "CLEARANCE"); opt(7, "PPOS TO WPT", "PPOS");
+    opt(3, "NORMAL", "NORMAL"); PL(v, 5, "CLEARANCE"); opt(7, "PPOS TO WPT", "PPOS");
     PL(v, 9, "DEPART");
     if (CTX.clr_armed) { PRI(v, 11, "DELETE FPL"); T(v, 11, 1, F("%cDELETE FPL", ARR_L), C_Y); } else PL(v, 11, "DELETE FPL");
     if (cur_is("store")) { LBR(v, 2, "ROUTE NAME"); FLD(v, 3, 1, "", C_G, "store", 8, true); } else PR(v, 3, "STORE FPL");
     if (xfill_avail("FPL")) PR(v, 5, "XFILL FPL");
     PR(v, 7, "RAIM PRED"); PR(v, 9, "ARRIVE"); PR(v, 11, "RETURN");
   } else {
-    opt(3, "COMPRESSED", "COMPRESSED"); opt(5, "WPT TO DEST", "DEST"); opt(7, "WPT DEFN", "DEFN");
+    PL(v, 3, "COMPRESSED"); opt(5, "WPT TO DEST", "DEST"); opt(7, "WPT DEFN", "DEFN");
     PL(v, 9, "FPL WINDS"); PL(v, 11, "APPR PLAN");
     if (CTX.inv_armed) PRI(v, 3, "INVERT FPL"); else PR(v, 3, "INVERT FPL");
     PR(v, 5, "TEMP COMP"); PR(v, 7, "FLT LOG"); PR(v, 9, "DATALINK RTE"); PR(v, 11, "RETURN");
@@ -677,7 +679,7 @@ static void fplmenu_lsk(char s, int r, int sub) {
   if (!(s == 'R' && r == 1 && sub == 2)) CTX.inv_armed = false;
   if (sub == 1) {
     if (s == 'L') {
-      if (r == 1) mode("NORMAL"); else if (r == 2) mode("CLEARANCE"); else if (r == 3) mode("PPOS");
+      if (r == 1) mode("NORMAL"); else if (r == 2) fpl_clearance(); else if (r == 3) mode("PPOS");
       else if (r == 4) goto_page("DEPART");
       else if (r == 5) {
         if (CTX.clr_armed) { fpl_clear(); lnav_set_leg_item(0, 0, "delete fpl"); CTX.clr_armed = false; goto_page("FPL"); }
@@ -692,7 +694,7 @@ static void fplmenu_lsk(char s, int r, int sub) {
     }
   } else {
     if (s == 'L') {
-      if (r == 1) mode("COMPRESSED"); else if (r == 2) mode("DEST"); else if (r == 3) mode("DEFN");
+      if (r == 1) fpl_compressed(); else if (r == 2) mode("DEST"); else if (r == 3) mode("DEFN");
       else if (r == 4) goto_page("FPLWIND"); else if (r == 5) goto_page("APPRPLAN");
     } else {
       if (r == 1) {

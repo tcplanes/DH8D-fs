@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "dh8d.h"
+#include "keep.h"
 #include "sound_mech.gen.h"
 #include "../core/core_int.h"
 #include "../sys/misc/work_file.h"
@@ -61,6 +62,10 @@ static void update() {
     std::fclose(f);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(visor) { for (int i = 0; i < N; i++) k.lvar(kName[i], id[i]); KEEP(cur); }
+// ---- end of state slots
 
 }  // namespace visor
 }  // namespace dh8d

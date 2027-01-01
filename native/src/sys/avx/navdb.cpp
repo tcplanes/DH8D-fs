@@ -50,7 +50,10 @@ static int bit_index(int t) { int i = 0; while (t > 1) { t >>= 1; i++; } return 
 static int gkey(double lat, double lon) { return (int)std::floor(lat) * 1000 + (int)std::floor(lon); }
 static uint32_t gbucket(int k) { return ((uint32_t)k * 2654435761u) >> 16; }
 
-static void add(const Rec &r, bool in_idx) {
+static std::vector<int> LATE;   // radio stations that came after the load, see late_count()
+static int sLateVer = 0;
+static unsigned sTick = 1;   // calls of tick()
+static void add(const Rec &r, bool in_idx, bool late = false) {
   int n = (int)R.size();
   R.push_back(r);
   idNext.push_back(-1); gNext.push_back(-1); fNext.push_back(-1);
@@ -64,10 +67,40 @@ static void add(const Rec &r, bool in_idx) {
   uint32_t g = gbucket(gkey(r.lat, r.lon));
   gNext[n] = gHead[g]; gHead[g] = n;
   if (r.freq != 0) { uint32_t f = (uint32_t)r.freq & (FB - 1); fNext[n] = fHead[f]; fHead[f] = n; }
+  if (late) { if (r.type != T_FIX) LATE.push_back(n); sLateVer++; return; }   // the ranges per type stay as loaded
   int bi = bit_index(r.type);
   if (firstOf[bi] < 0) firstOf[bi] = n;
   lastOf[bi] = n;
 }
+int late_count() { return (int)LATE.size(); }
+int late_ref(int i) { return i >= 0 && i < (int)LATE.size() ? LATE[i] : -1; }
+int late_version() { return sLateVer; }
+
+// A record that arrives after the load. The same ident at the same place is kept once; a station that was only known as a position (a procedure
+// or airway point) or without its frequency gets the complete data.
+static bool same_place(const Rec &a, const Rec &b) { return std::fabs(a.lat - b.lat) < 0.02 && std::fabs(a.lon - b.lon) < 0.02; }
+static void add_late(const Rec &r, bool in_idx) {
+  if (!r.id[0] || idHead.empty()) return;
+  if (!(r.lat >= -90 && r.lat <= 90 && r.lon >= -180 && r.lon <= 180) || (r.lat == 0 && r.lon == 0)) return;
+  for (int i = idHead[fnvs(r.id) & (IDB - 1)]; i >= 0; i = idNext[i]) {
+    Rec &o = R[i];
+    if (strcmp(o.id, r.id) != 0 || !same_place(o, r)) continue;
+    if (r.type == T_FIX) return;   // known, whatever it is
+    const bool plain = o.type == T_FIX, nofreq = o.type == r.type && o.freq == 0 && r.freq != 0;
+    if (o.type == r.type && !nofreq) return;
+    if (!plain && !nofreq) continue;   // e.g. the DME part of a VOR
+    const double la = o.lat, lo = o.lon;   // the place stays: the record is linked into its map cell
+    const bool listed = o.type != T_FIX;
+    o = r; o.lat = la; o.lon = lo;
+    if (o.freq != 0) { const uint32_t f = (uint32_t)o.freq & (FB - 1); fNext[i] = fHead[f]; fHead[f] = i; }
+    if (!listed) LATE.push_back(i);
+    sLateVer++;
+    return;
+  }
+  add(r, in_idx, true);
+}
+static bool sLate = false;   // the lines being read are later additions
+static void put(const Rec &r, bool in_idx) { if (sLate) add_late(r, in_idx); else add(r, in_idx); }
 
 // ------------------------------------------------------------------ line tokenizer
 struct Tok { const char *p; int n; };
@@ -143,7 +176,7 @@ static void line_fix(const char *s, const char *e) {
   if (!(t[3].n == 4 && memcmp(t[3].p, "ENRT", 4) == 0)) tcpy(r.apt, sizeof r.apt, t[3]);
   tcpy(r.region, sizeof r.region, t[4]);
   r.type = T_FIX; r.kind = K_FIX; r.name = "";
-  add(r, true);
+  put(r, true);
 }
 static void line_nav(const char *s, const char *e) {
   Tok t[11];
@@ -179,7 +212,7 @@ static void line_nav(const char *s, const char *e) {
   for (char &c : nm) if (c == ',' || c == ';') c = ' ';
   r.name = pstr(nm.c_str(), nm.size());
   r.type = (uint16_t)ty; r.row = (uint8_t)code; r.kind = (uint8_t)kind;
-  add(r, kind != K_OTHER);
+  put(r, kind != K_OTHER);
 }
 static void line_apt(const char *s, const char *e) {
   Tok t[6];
@@ -280,6 +313,51 @@ static void parse_cycle() {
   }
 }
 
+// ---- validity of the simulator's navigation data. The facility lists carry no dates; the page script DH8D-fs/BRIDGE/bridge.js reads them
+// from the simulator: "NOV26DEC23/26" = first day, last day / year of the last day.
+static long day_no(int y, int m, int d) {   // days since 1 March of year 0 (Gregorian)
+  if (m <= 2) { y--; m += 12; }
+  return 365L * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d;
+}
+static char vCycle[8] = "", vEff[32] = "";
+static void range_apply() { if (vEff[0]) { snprintf(sCycle, sizeof sCycle, "%s", vCycle); snprintf(sEff, sizeof sEff, "%s", vEff); } }
+bool set_range(const char *s) {
+  static const char *MON[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+  static const int ML[] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  char a[4] = "", b[4] = ""; int d1 = 0, d2 = 0, y2 = 0, m1 = 0, m2 = 0;
+  if (!s || sscanf(s, " %3[A-Za-z] %2d %3[A-Za-z] %2d / %4d", a, &d1, b, &d2, &y2) != 5) return false;
+  for (int i = 0; i < 3; i++) { if (a[i] >= 'a') a[i] -= 32; if (b[i] >= 'a') b[i] -= 32; }
+  for (int i = 0; i < 12; i++) { if (!strcmp(a, MON[i])) m1 = i + 1; if (!strcmp(b, MON[i])) m2 = i + 1; }
+  if (y2 < 100) y2 += 2000;
+  if (!m1 || !m2 || d1 < 1 || d2 < 1 || d1 > ML[m1 - 1] || d2 > ML[m2 - 1] || y2 < 2000 || y2 > 2099) return false;
+  const int y1 = m1 > m2 ? y2 - 1 : y2;
+  const long n = day_no(y1, m1, d1);
+  if (day_no(y2, m2, d2) - n == 28) {   // MSFS 2020 names the first day of the next cycle: the last valid day is the one before
+    if (--d2 < 1) { if (--m2 < 1) { m2 = 12; y2--; } d2 = m2 == 2 ? (int)(day_no(y2, 3, 1) - day_no(y2, 2, 1)) : ML[m2 - 1]; snprintf(b, sizeof b, "%s", MON[m2 - 1]); }
+  }
+  snprintf(vEff, sizeof vEff, "%02d/%s/%04d - %02d/%s/%04d", d1, a, y1, d2, b, y2);
+  // a cycle starts every 28 days (22 JAN 2026 = 2601); its number counts the starts of the year. A first day up to 3 days beside
+  // the start belongs to that cycle; other first days get no number.
+  long off = (n - day_no(2026, 1, 22)) % 28; if (off < 0) off += 28; if (off > 14) off -= 28;
+  const long st = n - off; const int ys = st < day_no(y1, 1, 1) ? y1 - 1 : st >= day_no(y1 + 1, 1, 1) ? y1 + 1 : y1;
+  if (off >= -3 && off <= 3) snprintf(vCycle, sizeof vCycle, "%02d%02d", ys % 100, (int)((st - day_no(ys, 1, 1)) / 28 + 1));
+  else snprintf(vCycle, sizeof vCycle, "----");
+  range_apply();
+  return true;
+}
+static int vTry = 0, vWait = 0;
+static bool vBusy = false, vDone = false;
+static void on_range(const char *, const char *data, unsigned, void *) {
+  vBusy = false; vWait = vTry < 20 ? 300 : 3000;
+  static bool told = false;
+  if (data && set_range(data)) { vDone = true; log("native: nav data valid %s, AIRAC %s", vEff, vCycle); }
+  else if (!told && ((data && data[0]) || vTry >= 20)) { told = true; log("native: nav data: no validity dates from the simulator yet ('%.40s')", data ? data : ""); }
+}
+static void range_poll() {   // the page starts after the module, and the simulator may have no text yet: ask again after 300 calls
+  if (vDone || vBusy || vWait-- > 0) return;
+  vTry++; vBusy = true; read_file("cov/nav/dates", on_range, nullptr);
+}
+
 static void finish_job() {
   if (buf) { free(buf); buf = nullptr; }
   haveBuf = false;
@@ -302,11 +380,15 @@ void start() {
 
 static bool reloadWanted = false;
 static void do_reload();
+static void area_tick();
 void tick() {
+  sTick++;
+  if (job == J_DONE) area_tick();
   if (reloadWanted && !waiting && job >= 0) do_reload();
+  if (job >= 0) range_poll();
   if (job < 0 || job >= J_DONE || waiting) return;
   if (!haveBuf) { finish_job(); return; }
-  if (job == J_CYCLE) { parse_cycle(); finish_job(); return; }
+  if (job == J_CYCLE) { parse_cycle(); range_apply(); finish_job(); return; }
   int budget = 8000;    // hard cap of lines per frame
   const auto t0 = std::chrono::steady_clock::now();
   int chk = 0;
@@ -461,15 +543,48 @@ const Hold *published_hold(const char *id, const char *region) {
 
 // ---- on-demand provider (see navdb.h)
 static const Provider *PROV = nullptr;
-static std::unordered_map<std::string, char> wantFix, wantAwy;
+static std::unordered_map<std::string, unsigned> wantFix;   // asked for: call of tick() it was asked at
+static std::unordered_map<std::string, char> wantAwy;
 static std::unordered_map<std::string, char> segKey, holdKey;
+static std::unordered_map<std::string, char> searching;   // idents without a place while the simulator is asked for them
+
+static const unsigned ASK_AGAIN = 1800;   // calls of tick(): an ident without an answer may be asked for again
+static std::string want_key(const char *id, const char *region) { return std::string(id) + "|" + (region ? region : ""); }
 void set_provider(const Provider *p) { PROV = p; }
-void want_fix(const char *id, const char *region) {
+bool area_only() { return PROV && PROV->area_only; }
+bool has_place(const char *id, const char *region) {
+  if (!id || idHead.empty()) return false;
+  for (int i = idHead[fnvs(id) & (IDB - 1)]; i >= 0; i = idNext[i])
+    if (R[i].type != T_AIRPORT && strcmp(R[i].id, id) == 0 && (!region || !region[0] || strcmp(R[i].region, region) == 0)) return true;
+  return false;
+}
+bool has_station(const char *id, const char *region) {
+  if (!id || idHead.empty()) return false;
+  for (int i = idHead[fnvs(id) & (IDB - 1)]; i >= 0; i = idNext[i])
+    if (R[i].type != T_AIRPORT && R[i].type != T_FIX && R[i].freq != 0 && strcmp(R[i].id, id) == 0 && (!region || !region[0] || strcmp(R[i].region, region) == 0)) return true;
+  return false;
+}
+bool fix_searching(const char *id, const char *region) { return id && searching.count(want_key(id, region)) > 0; }
+void fix_search_done(const char *id, const char *region, bool answered) {
+  if (!id) return;
+  const std::string k = want_key(id, region);
+  searching.erase(k);
+  if (!answered) wantFix.erase(k);   // nobody answered: the next entry asks again
+}
+void want_fix(const char *id, const char *region, bool typed) {
   if (!PROV || !id || !id[0]) return;
-  std::string k = std::string(id) + "|" + (region ? region : "");
-  if (wantFix.count(k)) return;
-  wantFix[k] = 1;
-  PROV->fix_routes(id, region ? region : "");
+  if (!region) region = "";
+  const std::string k = want_key(id, region);
+  const bool known = has_place(id, region);
+  auto it = wantFix.find(k);
+  if (it != wantFix.end()) {
+    const bool open = searching.count(k) > 0;
+    if (typed && open) { PROV->fix_routes(id, region, true); return; }   // already asked for in the background: now in front
+    if (known || open || sTick - it->second < ASK_AGAIN) return;
+  }
+  wantFix[k] = sTick;
+  if (!known || (typed && PROV->area_only)) searching[k] = 1;
+  PROV->fix_routes(id, region, typed);
 }
 void want_airway(const char *name, const char *id, const char *region) {
   if (!PROV || !name || !name[0] || !id || !id[0]) return;
@@ -477,6 +592,84 @@ void want_airway(const char *name, const char *id, const char *region) {
   if (wantAwy.count(k)) return;
   wantAwy[k] = 1;
   PROV->airway_walk(name, id, region ? region : "");
+}
+void airway_failed(const char *name, const char *id, const char *region) { wantAwy.erase(std::string(name) + "|" + id + "|" + (region ? region : "")); }
+void add_proc_fix(const char *id, const char *region, double lat, double lon) {
+  if (!id || !id[0]) return;
+  Rec r{};
+  r.lat = lat; r.lon = lon;
+  snprintf(r.id, sizeof r.id, "%s", id);
+  snprintf(r.region, sizeof r.region, "%s", region ? region : "");
+  r.type = T_FIX; r.kind = K_FIX; r.name = "";
+  add_late(r, true);
+}
+void add_sim_navaid(const char *id, const char *region, char type, double lat, double lon, double freq, const char *name) {
+  if (type != 'V' && type != 'N' && type != 'I' && type != 'D') { add_proc_fix(id, region, lat, lon); return; }
+  if (!id || !id[0]) return;
+  Rec r{};
+  r.lat = lat; r.lon = lon;
+  snprintf(r.id, sizeof r.id, "%s", id);
+  snprintf(r.region, sizeof r.region, "%s", region ? region : "");
+  r.type = type == 'V' ? T_VOR : type == 'N' ? T_NDB : type == 'D' ? T_DME : T_LOC;
+  r.row = type == 'V' ? 3 : type == 'N' ? 2 : type == 'D' ? 13 : 5;
+  r.kind = (uint8_t)(type == 'V' ? K_VOR : type == 'N' ? K_NDB : type == 'D' ? K_DME : K_OTHER);
+  // units of the lists: 10 kHz (113.50 MHz = 11350), NDB kHz
+  r.freq = (int32_t)(type == 'N' ? std::lround(freq) : std::lround(freq * 100));
+  double var = 0; if (type == 'V' && magvar(lat, lon, &var)) r.hdg = (float)var;
+  std::string nm = name ? name : "";
+  for (char &ch : nm) if (ch == ',' || ch == ';' || ch == '|' || (unsigned char)ch < 32) ch = ' ';
+  if (nm.size() > 40) nm.resize(40);
+  r.name = pstr(nm.c_str(), nm.size());
+  add_late(r, r.kind != K_OTHER);
+}
+int apply_search_reply(const char *txt, SimHit *hits, int max, int *nhits) {
+  if (nhits) *nhits = 0;
+  if (!txt || txt[0] != 'R' || txt[1] != '|') return 0;
+  std::vector<std::string> lines;
+  for (const char *p = txt; *p;) { const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p); lines.emplace_back(p, e - p); p = *e ? e + 1 : e; }
+  auto fields = [](const std::string &t, std::string *f, int n) {
+    int k = 0; size_t a = 0;
+    while (k < n) { size_t e = t.find('|', a); if (e == std::string::npos || k == n - 1) { f[k++] = t.substr(a); break; } f[k++] = t.substr(a, e - a); a = e + 1; }
+    return k;
+  };
+  std::string id = lines[0].substr(2); id = id.substr(0, id.find('|'));
+  while (!id.empty() && (id.back() == ' ' || id.back() == '\r')) id.pop_back();
+  if (id.empty() || id.size() > 7) return 0;
+  int added = 0, nh = 0;
+  for (size_t i = 1; i < lines.size(); i++) {
+    std::string f[6];
+    if (fields(lines[i], f, 6) < 4 || f[0].size() != 1) continue;
+    const char t = f[0][0];
+    if (!strchr("WVNIDA", t) || f[1].size() > 3) continue;
+    char *e1 = nullptr, *e2 = nullptr;
+    const double la = strtod(f[2].c_str(), &e1), lo = strtod(f[3].c_str(), &e2);
+    const bool pos = !f[2].empty() && !f[3].empty() && e1 && !*e1 && e2 && !*e2 && la >= -90 && la <= 90 && lo >= -180 && lo <= 180 && !(la == 0 && lo == 0);
+    if (hits && nh < max) { SimHit &h = hits[nh]; h.type = t; snprintf(h.region, sizeof h.region, "%s", f[1].c_str()); h.has_pos = pos; h.lat = pos ? la : 0; h.lon = pos ? lo : 0; }
+    nh++;
+    if (!pos || t == 'A') continue;   // airports are in the list of the whole world
+    add_sim_navaid(id.c_str(), f[1].c_str(), t, la, lo, f[4].empty() ? 0 : atof(f[4].c_str()), f[5].c_str());
+    added++;
+  }
+  if (nhits) *nhits = nh < max ? nh : max;
+  return added;
+}
+// lists of the area around the aircraft that were read again on the way: parsed in small portions by tick()
+static std::string sArea[2]; static size_t sAreaPos = 0; static int sAreaPart = -1;
+bool area_busy() { return sAreaPart >= 0; }
+void add_area(std::string &nav, std::string &fix) {
+  sArea[0].swap(nav); sArea[1].swap(fix); nav.clear(); fix.clear(); sAreaPos = 0; sAreaPart = 0;
+}
+static void area_tick() {
+  if (sAreaPart < 0) return;
+  sLate = true;
+  for (int n = 0; n < 60 && sAreaPart >= 0; n++) {
+    const std::string &t = sArea[sAreaPart];
+    if (sAreaPos >= t.size()) { std::string().swap(sArea[sAreaPart]); sAreaPos = 0; sAreaPart = sAreaPart == 0 ? 1 : -1; continue; }
+    size_t e = t.find('\n', sAreaPos); if (e == std::string::npos) e = t.size();
+    if (sAreaPart == 0) line_nav(t.data() + sAreaPos, t.data() + e); else line_fix(t.data() + sAreaPos, t.data() + e);
+    sAreaPos = e + 1;
+  }
+  sLate = false;
 }
 void add_awy_seg(const AwySeg &g, const char *name) {
   std::string k = std::string(g.a) + "|" + g.ra + "|" + g.b + "|" + g.rb + "|" + name;
@@ -584,6 +777,12 @@ static void cifp_parse(CifpOwn *P, const char *data, unsigned len) {
     std::string sect = line.substr(0, c), rest = line.substr(c + 1);
     bool up = true; for (char ch : sect) if (!(ch >= 'A' && ch <= 'Z')) up = false;
     if (!up) continue;
+    if (sect == "FIXPOS") {   // "FIXPOS:<ident>,<region>,<lat>,<lon>;": places of the procedures' fixes, from the simulator
+      char id[16] = "", reg[8] = ""; double la = 0, lo = 0;
+      if (sscanf(rest.c_str(), "%15[^,],%7[^,],%lf,%lf", id, reg, &la, &lo) == 4) add_proc_fix(trim(id).c_str(), trim(reg).c_str(), la, lo);
+      else if (sscanf(rest.c_str(), "%15[^,],,%lf,%lf", id, &la, &lo) == 3) add_proc_fix(trim(id).c_str(), "", la, lo);
+      continue;
+    }
     if (sect == "RWY") {
       // ^(RW%w+)%s*,[^;]*;([NS]%d+),([EW]%d+)
       size_t i = 0;
@@ -742,7 +941,7 @@ static void do_reload() {
   nIdents = 0; sIdx = sAwy = sHold = sXplm = false;
   snprintf(sCycle, sizeof sCycle, "----"); sEff[0] = 0;
   H.clear(); Hidx.clear(); A.clear(); Aname.clear(); Aat.clear();
-  wantFix.clear(); wantAwy.clear(); segKey.clear(); holdKey.clear();
+  wantFix.clear(); wantAwy.clear(); searching.clear(); segKey.clear(); holdKey.clear(); LATE.clear(); sLateVer++; sAreaPart = -1;
   MAG.clear(); magLoaded = false; RS.clear();
   sAwyBusy = 0; sAwyVer++;
   cifp_drop_all();

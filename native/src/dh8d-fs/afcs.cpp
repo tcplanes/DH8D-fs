@@ -1,4 +1,5 @@
 #include "cb.h"
+#include "keep.h"
 #include "dh8d.h"
 #include "sys.h"
 #include "afcs.h"
@@ -12,6 +13,8 @@
 
 namespace dh8 { namespace avx { namespace fms { int vnav_alert_flags(int fms); } } }
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double alt_still_t = 0; static int alt_phase = 0;
 namespace gfx { double vmo_kias(double alt); }   // dh8d_pfd.cpp
 double baro_ft(double from, double to);          // airdata.cpp: change of the indicated altitude with the setting, ft
 
@@ -838,6 +841,8 @@ static void update() {
   // ---- AP and YD
   { static bool cmd = false; static double diff_t = 0;   // the simulator's yaw damper follows our command; off by itself = failed
     const bool ms = a_yd.get() > 0.5; diff_t = ms != a.yd ? diff_t + t : 0; cmd = a.yd;
+    static double ld_t = 0; ld_t -= t;
+    if (state_loading()) { if (ms != a.yd && ld_t <= 0) { yd_set(a.yd); ld_t = 0.25; } diff_t = 0; }   // a saved state: it follows ours
     if (diff_t > 0.5) { diff_t = 0; if (cmd) disengage(true, true, true, "YD lost", true); else if (yd_block() == 0) { a.yd = true; yd_stuck = false; } else yd_set(false); } }
   if (pwr && pressed(FG_YD)) yd_key();
   if (pwr && (pressed(FG_AP) || ap_req)) ap_key();
@@ -1057,7 +1062,7 @@ static void update() {
   // knob makes no sound. On the glideslope or the VNAV path the selected altitude is the one for the go-around: no alert there, and 1000 ft
   // before it again on the way up
   {
-    static double still = 0; static int ph = 0;   // 0 new altitude, 1 more than 1000 ft away, 2 coming, 3 there, 4 gone away again
+    double &still = alt_still_t; int &ph = alt_phase;   // 0 new altitude, 1 more than 1000 ft away, 2 coming, 3 there, 4 gone away again
     if (!(std::fabs(a.alt_sel - alt_sel_last) <= 1)) { alt_sel_last = a.alt_sel; still = 0; ph = 0; }
     still = std::fmin(still + t, 10.0);
     const double d = std::fabs(a.alt_sel - S.alt);
@@ -1224,6 +1229,26 @@ static void update() {
   if (lv_cpl < 0) { lv_src[0] = lv("DH8D_NAV_SRC1"); lv_src[1] = lv("DH8D_NAV_SRC2"); lv_cpl = lv("DH8D_AFCS_CPL"); lv_half = lv("DH8D_AFCS_HALF_BANK"); lv_tcs = lv("DH8D_AFCS_TCS"); lv_fd = lv("DH8D_AFCS_FD"); }
   lvs(lv_src[0], a.nav_src[0]); lvs(lv_src[1], a.nav_src[1]); lvs(lv_cpl, side); lvs(lv_half, 0); lvs(lv_tcs, tcs ? 1 : 0); lvs(lv_fd, f.fd ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(afcs) {
+  KEEP(alt_still_t, alt_phase);
+  Afcs &a = S.ap; Disp &d = S.di;
+  KEEP(a.hdg_bug, a.vs_tgt, a.ias_tgt, a.crs, a.baro, a.baro_std, a.nav_src, a.bank_half, a.cpl_right, a.alt_sel);
+  KEEP(d.pfd_fmt, d.mfd_fmt, d.mfd_sys, d.range, d.brg, d.efis_brt, d.mfd_brt, d.wx_brt, d.arc, d.wx, d.terr, d.tcas, d.data, d.terr_auto, d.nd_ils, d.ed_sys);
+  KEEP(fgm, sens_ok, bad, alt_sel_last, alt_alert, du_msg, du_t, g_afcs_fail, g_ctrl_inop);
+  KEEP(a.ap, a.yd, a.fd, a.hdg, a.nav, a.nav_arm, a.appr, a.appr_arm, a.gs, a.gs_arm, a.bc, a.alt, a.altsel, a.altsel_arm, a.vs, a.ias, a.lnav, a.fd_pitch, a.fd_bank, a.vnav, a.ga, a.tcs, a.alt_tgt, a.ap_disc_warn);
+  KEEP(lat, vert, lat_arm, vert_arm, lat_acq, vert_acq, hold_hdg, hold_roll, pitch_ref, ias_ref, vs_ref, alt_ref, wl_t, acq_t, vacq_t, dev_int, cap_k, gsdev_prev, dgs);
+  KEEP(fd_p, fd_b, ap_p, ap_lag, vert_was, alpha_f, vs_int, gs_seen, ap, ie, ir, trim_set, trim_bad, flap_last, air_t, altsel_hold, yd_pos, vnav_level, dual_was);
+  KEEP(yd_stuck, dis_msg, dis_flash, dis_msg_t, aural_t, en_msg, en_t, fail_msg, fail_t);
+  if (k.here()) { KEEP(sig_lost, gs_lost); return; }
+  if (k.gnd) return;
+  // in the air at another place or altitude: the same modes with their pitch, speed and vertical speed; altitude and heading are held where the aircraft is now
+  if ((vert == V_ALT || vert == V_ALT_CAP) && std::fabs(alt_ref - S.alt) > 150) { vert = V_ALT; vert_acq = false; alt_ref = clamp(std::round(S.alt / 100) * 100, 0, 27000); a.alt_tgt = alt_ref; }
+  if (lat == L_ROLL_HOLD) lat_basic(); else hold_hdg = lat == L_HDG_HOLD ? S.hdg_m : track();
+  fd_p = ap_p = S.pitch; fd_b = S.bank; vs_int = NAN;
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

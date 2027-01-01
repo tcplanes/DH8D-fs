@@ -119,6 +119,17 @@ static bool apt_id4(const char *s) {
   for (int i = 0; i < 4; i++) if (!((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z'))) return false;
   return s[4] == 0;
 }
+static void nm_keep(const navdb::Rec *r, int kind, double d, double rad) {
+  if (d > rad) return;
+  int *cnt, mx; MfdNavaid *L = nm_list(kind, &cnt, &mx);
+  int n = *cnt;
+  if (n == mx && d >= L[n - 1].d) return;
+  int i = n < mx ? n : mx - 1;
+  while (i > 0 && L[i - 1].d > d) { L[i] = L[i - 1]; i--; }
+  std::snprintf(L[i].id, sizeof L[i].id, "%s", r->id);
+  L[i].lat = r->lat; L[i].lon = r->lon; L[i].d = d; L[i].freq = r->freq;
+  if (n < mx) (*cnt)++;
+}
 // visible navaids around the aircraft (sorted insertion keeps the nearest max)
 static void nm_refresh(int rng) {
   S.n_apt = S.n_vor = S.n_ndb = 0;
@@ -133,17 +144,17 @@ static void nm_refresh(int rng) {
         double x, y; to_xy(POS.lat, POS.lon, r->lat, r->lon, &x, &y);
         double d = std::sqrt(x * x + y * y);
         int kind = r->type == navdb::T_AIRPORT ? 0 : (r->type == navdb::T_VOR ? 1 : 2);
-        if (d > rad || (kind == 0 && rng > 40 && !apt_id4(r->id))) continue;
-        int *cnt, mx; MfdNavaid *L = nm_list(kind, &cnt, &mx);
-        int n = *cnt;
-        if (n == mx && d >= L[n - 1].d) continue;
-        int i = n < mx ? n : mx - 1;
-        while (i > 0 && L[i - 1].d > d) { L[i] = L[i - 1]; i--; }
-        std::snprintf(L[i].id, sizeof L[i].id, "%s", r->id);
-        L[i].lat = r->lat; L[i].lon = r->lon; L[i].d = d; L[i].freq = r->freq;
-        if (n < mx) (*cnt)++;
+        if (kind == 0 && rng > 40 && !apt_id4(r->id)) continue;
+        nm_keep(r, kind, d, rad);
       }
     }
+  }
+  // radio stations that came after the load
+  for (int i = 0, m = navdb::late_count(); i < m; i++) {
+    const navdb::Rec *r = navdb::rec(navdb::late_ref(i));
+    if (!r || (r->type != navdb::T_VOR && r->type != navdb::T_NDB) || std::fabs(r->lat - POS.lat) > dla || std::fabs(norm180(r->lon - POS.lon)) > dlo) continue;
+    double x, y; to_xy(POS.lat, POS.lon, r->lat, r->lon, &x, &y);
+    nm_keep(r, r->type == navdb::T_VOR ? 1 : 2, std::sqrt(x * x + y * y), rad);
   }
   S.nav_serial++;
 }

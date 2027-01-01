@@ -1,6 +1,7 @@
 // dh8d-fs PFD. 760 x 960, y up.
 #include <initializer_list>
 #include "dh8d_disp.h"
+#include "../keep.h"
 #include "disp_api.h"
 #include "../pwr.h"
 #include "../ahrs.h"
@@ -1061,6 +1062,10 @@ void pfd(int s) {
   // TRAFFIC / RA stand on the ND, an RA's green / red bands on the IVSI
   (void)ta; (void)ra;
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(pfd) { if (k.here()) { KEEP(g_min); KEEP_T(g_min_t); } }
+// ---- end of state slots
 
 }  // namespace gfx
 }  // namespace dh8d

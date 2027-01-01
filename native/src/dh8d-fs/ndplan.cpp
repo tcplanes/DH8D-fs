@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "nav.h"
 #include "../sys/avx/fms_pg.h"
 #include <cstdio>
@@ -36,6 +37,10 @@ static void update() {
     std::snprintf(r.id, sizeof r.id, "%s", it.w.id.c());
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(ndplan) { k.block("ref", NDPR, sizeof NDPR); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

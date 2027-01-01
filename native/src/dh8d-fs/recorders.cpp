@@ -1,4 +1,5 @@
 #include "rec.h"
+#include "keep.h"
 #include "sys.h"
 #include "cb.h"
 #include "dh8d_radio.h"
@@ -89,6 +90,10 @@ static void update() {
   }
   lvs(lv_elt_snd, heard);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(recorders) { KEEP(REC.events, REC.cvr_erased); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

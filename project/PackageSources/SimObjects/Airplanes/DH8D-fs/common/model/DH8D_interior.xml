@@ -21619,7 +21619,7 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 		</Component>
 		<Component ID="VIS_FLAP35_APPR_cap" Node="FLAP35_APPR_cap">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_LT_FLAP35_APPR, number) 0 max 1 min 0.05 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_LT_FLAP35_APPR, number) 0 max 1 min 0.05 &gt; (L:DH8D_OPT_STEEP, number) 0 &gt; and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="EMI_FLAP35_APPR_cap" Node="FLAP35_APPR_cap">
@@ -21630,7 +21630,7 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 		</Component>
 		<Component ID="VIS_FLAP35_APPR_cap2" Node="FLAP35_APPR_cap2">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_LT2_FLAP35_APPR, number) 0 max 1 min 0.05 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_LT2_FLAP35_APPR, number) 0 max 1 min 0.05 &gt; (L:DH8D_OPT_STEEP, number) 0 &gt; and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="EMI_FLAP35_APPR_cap2" Node="FLAP35_APPR_cap2">
@@ -23487,7 +23487,7 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 		</Component>
 		<Component ID="VIS_MTOP_cap" Node="MTOP_cap">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PED_LT, number) 0.5 * 0 max 1 min 0.05 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PED_LT, number) 0.5 * 0 max 1 min 0.05 &gt; (L:DH8D_OPT_MTOP, number) 0 &gt; and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="EMI_MTOP_cap" Node="MTOP_cap">
@@ -28316,52 +28316,52 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 		</Component>
 		<Component ID="VIS_YOKE_CLIP_L" Node="YOKE_CLIP_L">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_OPT_YOKECLIP, number) 0 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_OPT_YOKECLIP, number) 0 &gt; (L:XMLVAR_YokeHidden1, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_CLIP_R" Node="YOKE_CLIP_R">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_OPT_YOKECLIP, number) 0 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_OPT_YOKECLIP, number) 0 &gt; (L:XMLVAR_YokeHidden2, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_HUB_ALU_L" Node="YOKE_HUB_ALU_L">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 ==</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 == (L:XMLVAR_YokeHidden1, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_HUB_ALU_R" Node="YOKE_HUB_ALU_R">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 ==</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 == (L:XMLVAR_YokeHidden2, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_HUB_BLK_L" Node="YOKE_HUB_BLK_L">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 &gt; (L:XMLVAR_YokeHidden1, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_HUB_BLK_R" Node="YOKE_HUB_BLK_R">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 &gt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 &gt; (L:XMLVAR_YokeHidden2, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_WEAR1_L" Node="YOKE_WEAR1_L">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 1 ==</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 1 == (L:XMLVAR_YokeHidden1, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_WEAR1_R" Node="YOKE_WEAR1_R">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 1 ==</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 1 == (L:XMLVAR_YokeHidden2, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_WEAR2_L" Node="YOKE_WEAR2_L">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 2 ==</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 2 == (L:XMLVAR_YokeHidden1, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_YOKE_WEAR2_R" Node="YOKE_WEAR2_R">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 2 ==</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 2 == (L:XMLVAR_YokeHidden2, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_FD_DARK" Node="FD_DARK">

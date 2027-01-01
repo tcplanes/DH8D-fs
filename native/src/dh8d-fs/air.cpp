@@ -19,6 +19,9 @@
 //   -0.5 psi. CABIN PRESS above 9800 ft. FAULT: controller failed or without power (AUTO freezes the valve), and in its power-up test.
 //  CABIN indicator: L:DH8D_CAB_IND_ON, _DIFF (0.1 psi), _ALT (100 ft), _RATE (100 fpm); zero when failed. Raw: DH8D_CAB_DIFF / _ALT / _RATE.
 //  Cabin barometric correction L:DH8D_CAB_BARO (in Hg), clicks L:DH8D_CAB_BARO_INC (0.01 each, consumed): turns LDG ALT into a pressure.
+//  Ground connection L:DH8D_GND_AIR: conditioned air of a ground unit through a check valve into the supply duct behind the packs, then to both
+//   zones with one temperature, 2.8..71 C. No bleed air, pack, control unit or power needed; the temperature selectors do not act on it, it
+//   cannot pressurise. A running pack holds the check valve shut. Flow (that of the APU supply) and the regulation of the unit: estimates.
 //  Heat load (estimates): outside air, sun, people, equipment; an open door mixes outside air in; ram ventilation L:DH8D_RAM_VENT 0..1.3 with
 //   the bleeds off, unpressurised, forward valve open, best above 150 KIAS.
 //  Avionics cooling: fans 1 and 2 on main power, fan 3 stands by for either. Batteries only: fan 1 (or 2) slow, no fan 3. On the ground the
@@ -31,6 +34,7 @@
 //  Failure hooks: L:DH8D_FAIL_BLEED1_HOT / _BLEED2_HOT, _PACK_HOT_CAB / _FD, _PACK (cabin pack), _DUCT_HOT_CAB / _FD, _DEPRESS, _PRESS_AUTO (= _PRESS),
 //   _CAB_IND, _APU_BLEED_HOT (apu.cpp), _AVIONICS_FANS (all), _AVX_FAN1 / 2 / 3, _OXY_LEAK, _OXY_VALVE (cylinder shut), _OXY_OVERPRESS, _WSHLD_CRACK.
 #include "cb.h"
+#include "keep.h"
 #include "cabin.h"
 #include "sys.h"
 #include "../core/core_int.h"
@@ -38,6 +42,7 @@
 namespace dh8d {
 
 CabAir CA{false, 0.5};
+GndAir GAIR;
 
 static double isa_psi(double ft) { double p = 29.92 * std::pow(clamp(1 - 6.8756e-6 * ft, 0.05, 1.2), 5.2559); return p * 0.491154; }
 static double psi_alt(double psi) { double r = psi / 0.491154 / 29.92; return (1 - std::pow(clamp(r, 0.01, 2), 1 / 5.2559)) / 6.8756e-6; }
@@ -49,6 +54,7 @@ static AV a_slp{"SEA LEVEL PRESSURE", "inHg", 0}, a_cloud{"AMBIENT IN CLOUD", "b
 static AV a_lat{"PLANE LATITUDE", "degrees", 0}, a_lon{"PLANE LONGITUDE", "degrees", 0};
 static AV a_pay[4] = {{"PAYLOAD STATION WEIGHT", "pounds", 3}, {"PAYLOAD STATION WEIGHT", "pounds", 4},
                       {"PAYLOAD STATION WEIGHT", "pounds", 5}, {"PAYLOAD STATION WEIGHT", "pounds", 6}};
+static int damper = 0;                                           // distribution damper
 static bool press_init = false, hot_l[2], pack_l[2], duct_l[2];   // latches: BLEED HOT by side, PACK HOT / DUCT HOT [0] flight compartment, [1] cabin
 static double duct_sel_t[2], recirc_t = 0, pc_pwr_t = 0;
 static double oxy_psi = OXY_FULL, cab_baro = 0, baro_out = -1, disp_t = -100, crack_stress = 0;
@@ -58,7 +64,7 @@ static double to_alt = 0, to_t = 0, ldg_t = 0;
 static int lv_fail_hot[2], lv_cab_alt, lv_cab_rate, lv_diff, lv_outflow, lv_snd_pack, lv_snd_fan, lv_duct[2], lv_cabt, lv_fdt, lv_packhot[2], lv_ducthot[2], lv_pauto,
     lv_fwd_lever, lv_fwd_pos, lv_oxy, lv_oxy_flow[3], lv_oxy_line[3], lv_oxy_mode[3], lv_mask3, lv_oxy_low, lv_oxy_leak, lv_oxy_valve, lv_pk[2], lv_to_mode, lv_fdep, lv_tind, lv_ldgsel,
     lv_fpack, lv_fpress, lv_find, lv_ind_on, lv_ind_diff, lv_ind_alt, lv_ind_rate, lv_baro, lv_baro_inc, lv_baro_hpa, lv_ram, lv_dispt, lv_duoff, lv_ffans, lv_ffan[3], lv_fan[3],
-    lv_fovp, lv_disc, lv_fcrack, lv_crack, lv_lt_day, lv_recirc, lv_damper, lv_aft_sv, lv_faft;
+    lv_fovp, lv_disc, lv_fcrack, lv_crack, lv_lt_day, lv_recirc, lv_damper, lv_aft_sv, lv_faft, lv_ga, lv_ga_flow, lv_ga_t;
 double sun_sin() {   // sine of the sun elevation (zulu time, day of year, aircraft position)
   static int zt = -2, zd = -2, us = -1, un = -1;
   if (zt == -2) { zt = dh8::plat::evar_id("ZULU TIME"); zd = dh8::plat::evar_id("ZULU DAY OF YEAR");
@@ -84,7 +90,8 @@ static void init() {
     {&lv_baro_inc, "DH8D_CAB_BARO_INC"}, {&lv_baro_hpa, "DH8D_CAB_BARO_HPA"}, {&lv_ram, "DH8D_RAM_VENT"}, {&lv_dispt, "DH8D_DISP_T"}, {&lv_duoff, "DH8D_DU_OVHT_OFF"},
     {&lv_ffans, "DH8D_FAIL_AVIONICS_FANS"}, {&lv_ffan[0], "DH8D_FAIL_AVX_FAN1"}, {&lv_ffan[1], "DH8D_FAIL_AVX_FAN2"}, {&lv_ffan[2], "DH8D_FAIL_AVX_FAN3"}, {&lv_fan[0], "DH8D_AVX_FAN1"},
     {&lv_fan[1], "DH8D_AVX_FAN2"}, {&lv_fan[2], "DH8D_AVX_FAN3"}, {&lv_fovp, "DH8D_FAIL_OXY_OVERPRESS"}, {&lv_disc, "DH8D_OXY_DISC"}, {&lv_fcrack, "DH8D_FAIL_WSHLD_CRACK"},
-    {&lv_crack, "DH8D_WSHLD_CRACK"}, {&lv_lt_day, "DH8D_LT_DAY"}, {&lv_recirc, "DH8D_RECIRC_SPD"}, {&lv_damper, "DH8D_DIST_DAMPER"}, {&lv_aft_sv, "DH8D_AFT_SAFETY_POS"}, {&lv_faft, "DH8D_FAIL_AFT_SAFETY"}};
+    {&lv_crack, "DH8D_WSHLD_CRACK"}, {&lv_lt_day, "DH8D_LT_DAY"}, {&lv_recirc, "DH8D_RECIRC_SPD"}, {&lv_damper, "DH8D_DIST_DAMPER"}, {&lv_aft_sv, "DH8D_AFT_SAFETY_POS"}, {&lv_faft, "DH8D_FAIL_AFT_SAFETY"},
+    {&lv_ga, "DH8D_GND_AIR"}, {&lv_ga_flow, "DH8D_GND_AIR_FLOW"}, {&lv_ga_t, "DH8D_GND_AIR_T"}};
   for (const L &x : k) *x.id = lv(x.n);
   S.ai.ldg_alt = 0; S.ai.outflow = 1;
 }
@@ -139,7 +146,6 @@ static void update() {
   const int rspd = !a.recirc ? 0 : recirc_t < 5 || npk == 1 ? 1 : 2;
   lamp(RECIRC, a.recirc ? 1 : 0);
   lvs(lv_recirc, rspd);
-  lvs(lv_snd_pack, a.flow);
   lvs(lv_snd_fan, rspd * 0.5);
 
   // ---------------------------------------------------------------- temperature control
@@ -161,6 +167,22 @@ static void update() {
   const double fwd = lvg(lv_fwd_lever) > 0.5 ? 1.0 : clamp(ctl(FWD_OUTFLOW) / 4.0, 0, 1);   // forward safety valve
   const double ram = !S.on_ground && nb == 0 && a.diff < 0.5 ? fwd * clamp((S.ias - 60) / 90, 0, 1.3) : 0;
   lvs(lv_ram, ram);
+  {                                                              // ground connection
+    static double pub = 0; static int seq = state_load_seq();
+    const double v = lvg(lv_ga);
+    if (v != pub) GAIR.conn = v > 0.5;                             // written from outside (state, panel)
+    if (!S.on_ground || seq != state_load_seq()) GAIR.conn = false;
+    seq = state_load_seq();
+    lvs(lv_ga, pub = GAIR.conn ? 1 : 0);
+    const bool blow = GAIR.conn && !a.packs;                       // the air of a pack holds the check valve shut
+    const double want = (GAIR.target - 0.4 * env_z[1]) / 0.6 + (GAIR.target - a.cab_t) * 1.5;
+    if (!GAIR.conn) GAIR.supply = S.oat; else GAIR.supply = lag(GAIR.supply, clamp(want, DUCT_LO, DUCT_HI), 25, t);
+    GAIR.flow = lag(GAIR.flow, blow ? 0.8 : 0, 3, t);
+    if (!blow && GAIR.flow < 0.01) GAIR.flow = 0;
+    lvs(lv_ga_flow, GAIR.flow); lvs(lv_ga_t, GAIR.supply);
+  }
+  const bool gair = GAIR.conn && !a.packs && GAIR.flow > 0.2;
+  lvs(lv_snd_pack, std::fmax(a.flow, GAIR.flow));                  // air from the outlets
   for (int z = 0; z < 2; z++) {
     const int k = z ? 0 : 1;                                     // SX index 0 = cabin, 1 = flight compartment
     const bool zman = pm[z] == 2;
@@ -168,6 +190,7 @@ static void update() {
     const bool dh = warm_run[z] && (lvg(lv_ducthot[z]) > 0.5 || SX.apu_bl_hot);
     double duct = *comp[z];
     if (dh) duct = 95;
+    else if (gair) duct = GAIR.supply;
     else if (pk[z] && !zman) duct = clamp(sel[z] + (sel[z] - *comp[z]) * 3, DUCT_LO, DUCT_HI);
     else if (pk[z]) duct = DUCT_LO + (DUCT_HI - DUCT_LO) * warmth[z] + clamp((15 - *comp[z]) * 1.5, 0, 30) * warmth[z];   // no feedback from the zone: runs past the limit in a cold aircraft
     duct_sel_t[z] = lag(duct_sel_t[z] == 0 ? *comp[z] : duct_sel_t[z], duct, dh ? 15 : 20, t);
@@ -175,9 +198,9 @@ static void update() {
     // zone: AUTO settles on the selector, MAN on a duct / heat-load mix; its pack off but the other running: shared air
     // without own control; both off -> drifts to the environment
     const double other = duct_sel_t[1 - z];
-    double settle = pk[z] ? (!zman ? sel[z] : duct_sel_t[z] * 0.6 + env * 0.4) : a.packs ? other * 0.5 + env * 0.5 : env;
-    double tc = pk[z] ? 150 / std::fmax(a.flow, 0.3) : a.packs ? 500 : 1200;
-    if (door_open) { const double q = pk[z] ? (z ? 0.3 : 0.15) : (z ? 0.7 : 0.4); settle += (S.oat - settle) * q; tc = std::fmin(tc, 400); }
+    double settle = pk[z] ? (!zman ? sel[z] : duct_sel_t[z] * 0.6 + env * 0.4) : gair ? duct_sel_t[z] * 0.6 + env * 0.4 : a.packs ? other * 0.5 + env * 0.5 : env;
+    double tc = pk[z] ? 150 / std::fmax(a.flow, 0.3) : gair ? 150 / std::fmax(GAIR.flow, 0.3) : a.packs ? 500 : 1200;
+    if (door_open) { const double q = pk[z] || gair ? (z ? 0.3 : 0.15) : (z ? 0.7 : 0.4); settle += (S.oat - settle) * q; tc = std::fmin(tc, 400); }
     if (ram > 0.05) { const double q = 0.8 * std::fmin(ram, 1.0); settle = settle * (1 - q) + tat_c * q; tc = std::fmin(tc, 300 / ram); }
     *comp[z] = lag(*comp[z], settle, tc, t);
     if (pk[z] && (lvg(lv_packhot[z]) > 0.5 || SX.apu_bl_hot || (z == 1 && lvg(lv_fpack) > 0.5))) pack_l[z] = true;
@@ -189,8 +212,7 @@ static void update() {
   }
   lvs(lv_cabt, a.cab_t); lvs(lv_fdt, a.fd_t);
   {                                                              // distribution damper: -1 warm air low, 0 middle, 1 cold air high; stays put without the right digital channel
-    static int damper = 0;
-    if (dig[1] && pk[1]) damper = duct_sel_t[1] > (damper < 0 ? 26 : 30) ? -1 : duct_sel_t[1] < (damper > 0 ? 18 : 14) ? 1 : 0;
+    if (dig[1] && (pk[1] || gair)) damper = duct_sel_t[1] > (damper < 0 ? 26 : 30) ? -1 : duct_sel_t[1] < (damper > 0 ? 18 : 14) ? 1 : 0;
     lvs(lv_damper, damper);
   }
   {                                                              // temperature indicator: CABIN / CAB DUCT / FC DUCT selector
@@ -378,6 +400,16 @@ static void update() {
     lvs(lv_oxy_low, gauge < 1300 ? 1 : 0);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(air) {
+  Air &a = S.ai;
+  KEEP(a.ldg_alt, a.duct_t, a.cab_t, a.fd_t, a.bleed, a.packs, a.recirc, a.hot, a.outflow, a.flow, a.apu_bleed_open, a.dump, a.man, a.pack_mode);
+  KEEP(hot_l, pack_l, duct_l, duct_sel_t, recirc_t, pc_pwr_t, damper, oxy_psi, crack_stress, du_off, crack_fail, disc_blown, CA.fa_pos);
+  if (k.here()) KEEP(a.cab_alt, a.cab_rate, a.diff, cab_baro, press_init, to_on, was_air, to_alt, to_t, ldg_t);
+  if (k.gnd) KEEP(GAIR.conn, GAIR.supply, GAIR.flow);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

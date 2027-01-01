@@ -14,6 +14,7 @@ static int mode_code(const char *m) {
   return 0;
 }
 static int hold_seq = 0;
+void hold_seq_min(int id) { if (id > hold_seq) hold_seq = id; }   // holds put back by a state slot keep their numbers
 
 void flyby_geom(double d_abs, double R, double avail_in, double len_out, double *lead, double *r, bool *big) {
   avail_in = std::fmax(0.1, has(avail_in) ? avail_in : 99);

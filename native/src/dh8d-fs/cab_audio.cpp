@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 #include "dh8d.h"
+#include "keep.h"
 #include "sys.h"
 #include "cb.h"
 #include "cabin.h"
@@ -88,6 +89,11 @@ static void update() {
   }
   if (want >= 0 && quiet && amp) { t_piece += d; if (!efb::SET.cab_mus && t_piece > 2 * kCabMus[want].sec) { const double tl = tail; play(0); tail = tl; } }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cab_audio) { KEEP(want, order, held, board); }
+// ---- end of state slots
+
 }  // namespace cabaud
 }  // namespace dh8d
 

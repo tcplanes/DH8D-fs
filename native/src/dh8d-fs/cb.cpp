@@ -3,10 +3,13 @@
 #include <cmath>
 #include <initializer_list>
 #include "cb.h"
+#include "keep.h"
 #include "sys.h"
 #include "pwr.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double ecu_test_t = 0;
 
 FuelInd FI;
 
@@ -199,7 +202,7 @@ static int lv_paf = -2;
 bool pa_amp() { if (lv_paf == -2) lv_paf = lv("DH8D_FAIL_PA_AMP"); return eqp(EQ_PA_AMP) && lvg(lv_paf) < 0.5; }
 static void resets() {
   static int lf[4] = {-1, -1, -1, -1};
-  static double test_t = 0;
+  double &test_t = ecu_test_t;
   if (lf[0] < 0) { lf[0] = lv("DH8D_FAIL_ROLL_SPLR_INBD_GND"); lf[1] = lv("DH8D_FAIL_ROLL_SPLR_OUTBD_GND"); lf[2] = lv("DH8D_FAIL_RUD1_HYD"); lf[3] = lv("DH8D_FAIL_RUD2_HYD"); }
   if (lv_paf == -2) lv_paf = lv("DH8D_FAIL_PA_AMP");
   if (!cb_in(CB_PA_AMP) && lvg(lv_paf) > 1.5) lvs(lv_paf, 0);
@@ -421,5 +424,11 @@ void cb_update() {
     double s = 0; for (const auto &r : sec_a) s += r[0] + r[1];
     s = std::round(s * 100) / 100; if (s != was) { was = s; lvs(l_ld, s); } }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cb) {
+  KEEP(ecu_test_t);
+  KEEP(g_in, g_was, tripped, flt_t, g_heat, FI.burn_more); }
+// ---- end of state slots
 
 }  // namespace dh8d

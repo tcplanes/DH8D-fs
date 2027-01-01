@@ -1,8 +1,11 @@
 #include "cb.h"
+#include "keep.h"
 #include "sys.h"
 #include "fx.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double hyd_vlv_t[2] = {0, 0}; static bool fmu_shut[2] = {false, false};
 
 Fire SF; FxIn FXI;
 static AV a_fire[2] = {{"ENG ON FIRE", "bool", 1}, {"ENG ON FIRE", "bool", 2}};
@@ -103,7 +106,7 @@ static void update() {
     // shut-off valves (~1 s travel): fire handle, or the hydraulic valve on an empty reservoir
     // motor valves with a breaker each: without power a valve stays where it is. The fuel is also shut at the fuel metering unit
     if (!cb_off(i ? CB_ENG2_FSOV : CB_ENG1_FSOV)) vlv_t[i] = en.fire_handle[i] ? std::fmin(1.0, vlv_t[i] + t) : 0;
-    static double vlh_t[2] = {0, 0}; static bool fmu_cl[2] = {false, false};
+    double (&vlh_t)[2] = hyd_vlv_t; bool (&fmu_cl)[2] = fmu_shut;
     if (!cb_off(i ? CB_ENG2_HSOV : CB_ENG1_HSOV)) vlh_t[i] = en.fire_handle[i] ? std::fmin(1.0, vlh_t[i] + t) : 0;
     if (!cb_off(i ? CB_FMU2 : CB_FMU1)) fmu_cl[i] = en.fire_handle[i];
     SF.fuel_cut[i] = (pwr ? vlv_t[i] > 0 : en.fire_handle[i]) || fmu_cl[i]; SF.hyd_cut[i] = pwr ? vlh_t[i] > 0 : en.fire_handle[i];
@@ -207,6 +210,14 @@ static void update() {
   S.wa.fire_bell = bell;
   lvs(lv_bell, bell ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(fire) {
+  KEEP(hyd_vlv_t, fmu_shut);
+  KEEP(SF.bottle_used, SF.apu_bottle_used, SF.armed, SF.apu_armed, SF.det, SF.apu_det, SF.smoke, SF.bagg_arm, SF.bagg_low, SF.bagg_used, SF.bagg_lrd, SF.bagg_extg, SF.vent_closed, SF.lrd_low);
+  KEEP(SF.fuel_vlv_open, SF.hyd_vlv_open, SF.fuel_cut, SF.hyd_cut, ext_t, apu_ext_t, apu_auto_t, vlv_t, fire_out, apu_out, shots, bagg_t, smoke_clr_t, sx_prev, bagg_hi, bagg_lo_started, smk, smk_src);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

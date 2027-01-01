@@ -437,10 +437,10 @@ static void data_scan(DataSet &ds, double lat, double lon, int rng) {
   const double dlat = rng * 1.25 / 60.0, clat = std::fmax(0.1, std::cos(lat * 3.14159265 / 180)), dlon = dlat / clat;
   for (int pass = 0; pass < 2; pass++) {
     const int ty = pass ? nd::T_AIRPORT : nd::T_VOR, a = nd::first_of_type(ty), b = nd::last_of_type(ty);
-    if (a < 0 || b < a) continue;
-    for (int r = a; r <= b; r++) {
-      const nd::Rec *q = nd::rec(r);
-      if (!q || std::fabs(q->lat - lat) > dlat || std::fabs(q->lon - lon) > dlon) continue;
+    const int ranged = a < 0 || b < a ? 0 : b - a + 1, late = pass ? 0 : nd::late_count();   // + the stations that came after the load
+    for (int k = 0; k < ranged + late; k++) {
+      const nd::Rec *q = nd::rec(k < ranged ? a + k : nd::late_ref(k - ranged));
+      if (!q || (k >= ranged && q->type != ty) || std::fabs(q->lat - lat) > dlat || std::fabs(q->lon - lon) > dlon) continue;
       DataPt p; p.lat = (float)q->lat; p.lon = (float)q->lon;
       const double dy = (q->lat - lat) * 60, dx = (q->lon - lon) * 60 * clat; p.d2 = (float)(dx * dx + dy * dy);
       std::memset(p.id, 0, 8); std::strncpy(p.id, q->id, 7);

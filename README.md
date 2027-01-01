@@ -15,7 +15,7 @@ Licences: [CREDITS.md](CREDITS.md)
 
 ## Installing
 
-1. Download the zip for your simulator from the release: `dh8d-fs_RC-12.1_MSFS2024.zip` or `dh8d-fs_RC-12.1_MSFS2020.zip`.
+1. Download the zip for your simulator from the release: `dh8d-fs_RC-12.3_MSFS2024.zip` or `dh8d-fs_RC-12.3_MSFS2020.zip`.
 2. Close the simulator and delete the previous version of the aircraft from the Community folder.
 3. Unpack the zip into the Community folder. The folder `dh8d-fs` must be directly inside it.
 
@@ -23,7 +23,7 @@ Liveries in the package: tcplanes (default), Mewa Air, Bursztyn Regional and Bla
 
 **Ground services:** the profile for the ground services add-on (doors, stops, vehicles) is inside the package. Nothing has to be copied by hand.
 
-**Painting:** `dh8d-fs_paintkit_RC-12.1.zip` in the release has the layered template, the UV map, the aircraft as a Blender model to paint on, an example livery for both simulators and the
+**Painting:** `dh8d-fs_paintkit_RC-12.3.zip` in the release has the layered template, the UV map, the aircraft as a Blender model to paint on, an example livery for both simulators and the
 scripts. Start with its `README.md` (Polish: `README_PL.md`).
 
 ## What is in here

@@ -378,15 +378,15 @@ void draw_app(int p) {
     case P_GROUND: {
       static const char *const tl[3] = {"Services", "Aircraft state", "Refuel panel"};
       tu_begin(nullptr);
-      const bool air = !S.on_ground; const Input keep = INP;
-      if (air) { INP.tap = INP.held = false; INP.wheel = 0; }
       const int t = app_tabs(P_GROUND, tl, 3, 0, nullptr);
+      const bool air = !S.on_ground && t != 2; const Input keep = INP;   // the pilot's own states are saved and loaded in flight too
+      if (air) { INP.tap = INP.held = false; INP.wheel = 0; }
       if (t == 2) draw_state_tab(); else { below_tabs(); if (t == 3) draw_refuel(); else draw_ground(); }
       if (air) {
         INP = keep; const Pal &p = P();
-        rrect(0, 0, 1536, 1024, 0, Col{0.42f, 0.43f, 0.44f, 0.72f}); rrect(488, 452, 560, 120, 24, Col{0.10f, 0.12f, 0.11f, 0.96f});
+        rrect(0, 64, 1536, 960, 0, Col{0.42f, 0.43f, 0.44f, 0.72f}); rrect(488, 452, 560, 120, 24, Col{0.10f, 0.12f, 0.11f, 0.96f});
         text(768, 528, "On ground only", 44, Col{0.957f, 0.965f, 0.925f, 1}, C, true); (void)p;
-        if (hit(0, 0, 1536, 1024, "ground:air")) toast(T_WARN, "On ground only");
+        if (hit(0, 64, 1536, 960, "ground:air")) toast(T_WARN, "On ground only");
       }
       break;
     }

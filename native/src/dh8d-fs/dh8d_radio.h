@@ -101,6 +101,7 @@ void rad_tune(int sec, int outer, int inner);   // standby line of a section (ch
 void rad_swap(int sec);                         // standby <-> active
 double rad_stby(int sec);                       // standby frequency of a section (Hz)
 void rad_set_stby(int sec, double hz);
+void rad_set_adf(int r, double hz);              // active ADF 1 / 2 frequency
 void rad_defaults();                            // active frequencies of a fresh ground start (dh8d_core ready_start)
 void rad_step_hz(int sec, double *hz, int outer, int inner);   // step a frequency of that radio type (channels page)
 void xpdr_tune(int outer, int inner);           // standby code

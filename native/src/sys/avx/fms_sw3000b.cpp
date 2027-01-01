@@ -295,14 +295,15 @@ static int vnavmenu_fields(const char *id, int op, const char *b, const char **e
   save_request(); return 1;
 }
 
-static int dto_n() { return wpt_pages(8); }
-static void dto_open() { const Page *p = B("DTO"); if (p && p->open) p->open(); }
+// every waypoint of the plan, the ones already passed too; opens on the page with the TO waypoint
+static int dto_n() { int l[MAXI]; const int p = (fpl_wpt_list(1, l, MAXI) + 7) / 8; return p < 1 ? 1 : p; }
+static void dto_open() { const Page *p = B("DTO"); if (p && p->open) p->open(); if (page_new) UI.sub = fpl_wpt_page(8); }
 static void dto_build(View &v, int sub) {
   v.title = "DTO"; v.tgap = 3; v.pgfmt = "%d/%2d";
   const char *d = CTX.dto_dir.c();
   const char *lab = streq(d, "L") ? "LEFT DIRECT" : streq(d, "R") ? "RIGHT DIRECT" : "DIRECT";
   L(v, 2, 11 - slen(lab), lab); FLD(v, 2, 12, "", C_G, "dto", 7);
-  int l[MAXI]; int n = wpt_list(l);
+  int l[MAXI]; int n = fpl_wpt_list(1, l, MAXI);
   int ti = to_index();
   for (int i = 1; i <= 8; i++) {
     int j = (sub - 1) * 8 + i;
@@ -468,8 +469,8 @@ static void fplmenu_build(View &v, int sub) {
   v.title = "FPL MENU";
   const char *m = CTX.fpl_mode.c();
   if (sub == 1) {
-    PL(v, 3, "COMPRESSED", streq(m, "COMPRESSED") ? C_C : C_W); PR(v, 3, "STORE FPL");
-    PL(v, 5, "CLEARANCE", streq(m, "CLEARANCE") ? C_C : C_W); if (xfill_avail("FPL")) PR(v, 5, "XFILL FPL");
+    PL(v, 3, "COMPRESSED"); PR(v, 3, "STORE FPL");
+    PL(v, 5, "CLEARANCE"); if (xfill_avail("FPL")) PR(v, 5, "XFILL FPL");
     PL(v, 7, "PPOS TO WPT", streq(m, "PPOS") ? C_C : C_W); TR(v, 6, "REQUEST", C_W, true); PR(v, 7, "ATC RTE");
     PL(v, 9, "DEPART"); PR(v, 9, "ARRIVE");
     PL(v, 11, CTX.clr_armed ? "CONFIRM DEL" : "DELETE FPL", CTX.clr_armed ? C_Y : C_W); PR(v, 11, "RETURN");
@@ -493,6 +494,7 @@ static void fplmenu_lsk(char s, int r, int sub) {
       else if (cpdlc_downlink("REQUEST ROUTE CLEARANCE", "Y", -1)) flash("REQUEST SENT");
       return;
     }
+    if (s == 'L' && r <= 2) { if (r == 1) fpl_compressed(); else fpl_clearance(); return; }   // (the 2000 menu has other options on these keys)
     blsk("FPLMENU", s, r, 1);
   } else if (sub == 2) {
     if (s == 'L') {

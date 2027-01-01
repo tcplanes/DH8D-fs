@@ -35,7 +35,7 @@ AV LAT{"PLANE LATITUDE", "degrees"}, LON{"PLANE LONGITUDE", "degrees"}, ALT{"PLA
 AV GS_MS{"GROUND VELOCITY", "meters per second"}, GS_KT{"GROUND VELOCITY", "knots"}, VS_MS{"VERTICAL SPEED", "meters per second"};
 AV VS_FPM{"VERTICAL SPEED", "feet per minute"};
 AV HDG_T{"PLANE HEADING DEGREES TRUE", "degrees"}, HDG_M{"PLANE HEADING DEGREES MAGNETIC", "degrees"}, TRK{"GPS GROUND TRUE TRACK", "degrees"};
-EV ZULU{"ZULU TIME", "seconds"}, LOCALT{"LOCAL TIME", "seconds"}, DOY{"ZULU DAY OF YEAR", "number"};
+EV ZULU{"ZULU TIME", "seconds"}, LOCALT{"LOCAL TIME", "seconds"}, DOY{"ZULU DAY OF YEAR", "number"}, ZYEAR{"ZULU YEAR", "number"};
 
 // ---- local frame (local_x / local_z): flat projection around the first position -------------------------------
 struct Ref { bool ok = false; double lat = 0, lon = 0, coslat = 1; } REF;
@@ -55,6 +55,7 @@ double f_zulu_hours(int) { return std::fmod(std::floor(ZULU.get() / 3600), 24); 
 double f_zulu_minutes(int) { return std::fmod(std::floor(ZULU.get() / 60), 60); }
 double f_zulu_seconds(int) { return std::fmod(std::floor(ZULU.get()), 60); }
 double f_date_days(int) { return DOY.get() - 1; }
+double f_date_year(int) { return ZYEAR.get(); }
 
 // ---- flight path / air ------------------------------------------------------------------------------------------
 double f_hpath(int) { return GS_KT.get() < 1 ? HDG_T.get() : TRK.get(); }
@@ -415,7 +416,7 @@ struct Reg {
 
     sim_fn("run_time", f_run_time); sim_fn("ping_pong_2", f_ping_pong_2); sim_fn("sin_wave_2", f_sin_wave_2);
     sim_fn("zulu_sec", f_zulu_sec); sim_fn("zulu_hours", f_zulu_hours);
-    sim_fn("zulu_minutes", f_zulu_minutes); sim_fn("zulu_seconds", f_zulu_seconds); sim_fn("date_days", f_date_days);
+    sim_fn("zulu_minutes", f_zulu_minutes); sim_fn("zulu_seconds", f_zulu_seconds); sim_fn("date_days", f_date_days); sim_fn("date_year", f_date_year);
 
     sim_fn("hpath", f_hpath);
     sim_fn("wind_dir_mag", f_wind_dir_mag);

@@ -5,6 +5,7 @@
 // exterior propellers animate from L:DH8D_PROP_ANG / RPM / BETA.
 #include <cstdio>
 #include "cb.h"
+#include "keep.h"
 #include "sys.h"
 #include "dh8d.h"
 #include "pwr.h"
@@ -14,6 +15,8 @@ namespace dh8d { namespace efb { bool state_busy(); } }   // efb_states.cpp
 namespace dh8d { void lamp2(Ctl c, double v); }   // sys.h: lower legend of a two-legend switchlight
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static bool ss_hidden = false;
 
 EngRaw ER[2];
 
@@ -466,6 +469,7 @@ static void pump_to_msfs(int i, bool want) {
 }
 
 static AV a_ign_ex1[2] = {{"TURB ENG IGNITION SWITCH EX1", "enum", 1}, {"TURB ENG IGNITION SWITCH EX1", "enum", 2}};
+static double sl_n1[2], sl_np[2], sl_beta[2], sl_hold[2]; static bool sl_comb[2], sl_ok[2];   // the engines of a saved state (keep.h)
 static double load_hold[2] = {0, 0};   // s: an adopted spawn / state-load engine keeps fuel while the switches settle
 
 static AV a_ovr[2] = {{"TURB ENG COMMANDED N1 OVERRIDE ACTIVE", "bool", 1}, {"TURB ENG COMMANDED N1 OVERRIDE ACTIVE", "bool", 2}};
@@ -609,6 +613,20 @@ static double tq_rise(Act &a, double tgt, double gas, bool on, bool np_ctl, bool
   return a.tq_ref;
 }
 static Act AC[2];
+static double sl_cov[2] = {0, 0}, sl_cov_t[2] = {0, 0}, sl_age[2] = {0, 0}, sl_pl[2] = {0, 0}; static Mdl sl_md[2]; static bool sl_gnd;
+static const double SL_N1 = 72.0, SL_BLADE = 4.0, SL_AGE = 45.0;   // N1 and blade the propeller comes up with, longest time (s)
+static bool sl_up(int i) { return sl_cov[i] >= 1 && S.on_ground && ER[i].comb && sl_np[i] > 400 && ER[i].np + 2.5 * std::fmax(0.0, AC[i].dnp) < 0.96 * sl_np[i]; }
+static void sl_cover(int i, double t) {
+  if (sl_cov[i] <= 0) return;
+  Mdl &m = MD[i]; const Mdl &s = sl_md[i]; const EngRaw &r = ER[i];
+  const bool there = (sl_np[i] <= 400 || std::fabs(r.np - sl_np[i]) < 0.05 * sl_np[i]) && std::fabs(r.nh - sl_n1[i]) < 4;
+  const bool past = sl_gnd && sl_np[i] < 620 && r.np >= sl_np[i] && r.nh > sl_n1[i] - 4;   // saved while the engine was still running up: it goes on from there
+  sl_cov_t[i] = there || past ? sl_cov_t[i] + t : 0; sl_age[i] += t;
+  if (!m.lit || (S.on_ground != sl_gnd && sl_age[i] > 1) || EC[i].start_req) { sl_cov[i] = 0; return; }
+  if (sl_cov[i] < 1 || sl_cov_t[i] > 1.0 || sl_age[i] > SL_AGE || std::fabs(PW.pl[i] - sl_pl[i]) > 0.03) sl_cov[i] = std::fmax(0.0, sl_cov[i] - t / 2.0);
+  const double w = sl_cov[i];
+  m.nh += (s.nh - m.nh) * w; m.np += (s.np - m.np) * w; m.trq += (s.trq - m.trq) * w; m.itt += (s.itt - m.itt) * w; m.ff += (s.ff - m.ff) * w;
+}
 #ifdef DH8_MSFS2020
 // MSFS 2020 takes neither the commanded-N1 override nor TURB ENG N1 LOSS, so the FADEC drives the MSFS
 // throttle itself and the crew's power lever is L:DH8D_PL_LEVERn (fadec.cpp pl_get, dh8d-fs/thrcal.cpp). The 2020 throttle law, read
@@ -686,12 +704,12 @@ static void act2020(int i, bool gov, bool fth, double t) {
     w = a.rv_s == 1 ? 0.0 : pl_shape(pl_get(i));   // the DISC detent: an axis resting at 0.024 must not add idle N1
     // the ground idle of MSFS 2020 (N1 58.5) holds only 590 rpm at DISC. While the trim has the blade the throttle moves nothing but
     // the N1 law: it adds the N1 the 660 rpm loop asks for. Above 660 the loop is at its floor and nothing is added.
-    const bool gb = gov && (a.dz_on || a.unf) && !fth && S.on_ground && (PW.zone[i] == Z_DISC || PW.zone[i] == Z_BETA);
+    const bool up = sl_up(i), gb = gov && (a.dz_on || a.unf || up) && !fth && S.on_ground && (PW.zone[i] == Z_DISC || PW.zone[i] == Z_BETA);
     // Same for the ground idle with the propeller feathered (after a start, levers at START & FEATHER): the FADEC asks for NH 64.5, the simulator alone
     // stops at its low idle of 56.5. The blade stays feathered whatever the throttle says.
     const bool gf = gov && fth && S.on_ground && w < ACT_LO;
     const double add = gb || gf ? clamp((a.sent - LOW_IDLE20) / (100.0 - LOW_IDLE20) - std::fmax(0.0, w), 0.0, gf || a.unf || r.np < 600 ? 0.195 : 0.15) : 0.0;
-    a.gb_add += clamp(add - a.gb_add, -0.10 * t, (gf ? 0.10 : 0.05) * t);
+    a.gb_add += clamp(add - a.gb_add, -0.10 * t, (up ? 0.40 : gf ? 0.10 : 0.05) * t);
     if (!gb && !gf && a.gb_add < 0.001) a.gb_add = 0;
     w += a.gb_add;
   }
@@ -827,7 +845,7 @@ static void drive(int i, bool fuel, bool crank, bool ign, bool fth_b, double t) 
     const bool sat_up = raw > top || (!fast && want - a.cmd > up) || a_hi, sat_dn = raw < floor_n1 || (!fast && want - a.cmd < -dn) || a_lo;
     const bool caught = std::fabs(a.cmd - r.nh) < 2.5;
     if (unf && sel == 1) a.itg = lag(a.itg, 0, 2.0, t);
-    else if (sel == 1 && caught && !((e_np > 0 && sat_up) || (e_np < 0 && sat_dn))) a.itg += 0.015 * e_np * t;
+    else if (sel == 1 && caught && !sl_up(i) && !((e_np > 0 && sat_up) || (e_np < 0 && sat_dn))) a.itg += 0.015 * e_np * t;
     if (sel == 2 && hiw < 0.5 && (settled || std::fabs(a.cmd - r.nh) < 0.8) && !((e_tq > 0 && sat_up) || (e_tq < 0 && sat_dn))) a.itq += 0.12 * e_tq * t;
     auto hold = [](double v, double lo, double hi) { return v < lo ? (lo < hi ? lo : hi) : v > hi ? hi : v; };
     if (sel != 1) a.itg = hold(a.itg, a.cmd - 6.0 - base_np, want - base_np - p_np);
@@ -866,6 +884,7 @@ static void drive(int i, bool fuel, bool crank, bool ign, bool fth_b, double t) 
         a.sent = clamp(r.nh + rate / (g * a.sp_f) + a.n1i, floor_sent, SENT_MAX);
       } else { a.np_held = false; a.n1i *= std::exp(-t / 2); a.sent = clamp(a.cmd, floor_n1, nh_cmd_max(i)); }
     }
+    if (sl_up(i) && a_pbeta[i].get() < 25) a.sent = std::fmax(a.sent, SL_N1);   // a saved state: the propeller comes up; not with a coarse blade, that would pull the aircraft
     a_cn1[i].set(a.sent);
     // an MSFS that does not take the commanded N1 (the MSFS 2020 SDK has no COMMANDED N1 OVERRIDE ACTIVE: the engine
     // would then stay on the engines.cfg throttle law and nothing governs the torque) is logged once per engine, for the sim
@@ -956,7 +975,10 @@ static void drive(int i, bool fuel, bool crank, bool ign, bool fth_b, double t) 
 #endif
   }
   a.uf_t = a.uf_b > 0.5 ? 25.0 : std::fmax(0.0, a.uf_t - t);   // for 25 s after it: Np back to 660 with a quicker blade (real 4-6 s)
-  if (fth_b) {
+  if (sl_hold[i] > 0 || sl_up(i)) {           // a saved state: the blade is where it was until the propeller turns as fast as then, on the ground where it comes up quickest
+    sl_hold[i] -= t;
+    a_bfp[i].set((sl_up(i) && r.np < 620 ? SL_BLADE : sl_beta[i]) * 3.14159265358979 / 180.0); a_bfa[i].set(1); a.bf_on = true; a.bf_t = 1.0; a.dz_on = false;
+  } else if (fth_b) {
     if (!a.bf_on || a.bf_t <= 0 || a.dz_on) { a_bfp[i].set(BETA_FEATHER_RAD); a_bfa[i].set(1); a.bf_on = true; a.bf_t = 1.0; }
     a.dz_on = false; a.dz_i = 0;
   } else if (dz) {
@@ -1319,6 +1341,7 @@ static void update() {
     const bool spawn_hold = (boot || load_hold[i] > 0) && m.adopted;
     const bool crank = (c.start_req && dc && st_v[i] >= ST_V_MIN) || (stuck_on && !m.lit);   // the starter really turning
     model(i, (fuel_ok && en.cl[i] >= 0.5) || spawn_hold, c.start_req && dc && st_v[i] >= ST_V_MIN, PW.ign_fadec[i], PW.feather_cmd[i] && !spawn_hold, t);
+    sl_cover(i, t);
     // ---- MSFS actuator (left alone for the first 3 s: a spawned MSFS engine keeps running until the switches are in)
     // feathered too (the one combustion write is made with the MSFS propeller feathered)
     {
@@ -1467,7 +1490,7 @@ static void update() {
     // L:DH8D_FAIL_START_SELECT: the SELECT light stays on after the starts; BUS FAULT RESET with both ground powers off puts it out: 1 = for good, 2 = it comes
     // back when a DC GEN switch is cycled
     static int lv_ss = -2, lv_bfr = -2; if (lv_ss == -2) { lv_ss = lv("DH8D_FAIL_START_SELECT"); lv_bfr = lv("DH8D_BUS_FAULT_RESET"); }
-    static bool ss_hid = false;
+    bool &ss_hid = ss_hidden;
     const int ssf = (int)std::lround(lvg(lv_ss));
     if (ssf < 1 || (ssf == 2 && (!on(DC_GEN1) || !on(DC_GEN2)))) ss_hid = false;
     else if (lvg(lv_bfr) > 0.5 && !on(DC_EXT) && !on(AC_EXT)) { ss_hid = ssf == 2; if (ssf == 1) lvs(lv_ss, 0); }
@@ -1481,6 +1504,43 @@ static void update() {
     lvs(lv_eng_x[6 + i], PW.shutdown_early[i]); lvs(lv_eng_x[8 + i], PW.start_t[i]);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(engines) {
+  KEEP(ss_hidden);
+  if (k.save) for (int i = 0; i < 2; i++) { sl_n1[i] = ER[i].nh; sl_np[i] = ER[i].np; sl_beta[i] = a_pbeta[i].get(); sl_comb[i] = ER[i].comb; }
+  KEEP(sl_n1, sl_np, sl_beta, sl_comb, prop_ang, trq_fast, np_own, fv_t, cl_t, cl_miss, fp_t, fp_tries);
+  for (int i = 0; i < 2; i++) {
+    char n[12];
+    std::snprintf(n, sizeof n, "model%d", i + 1); k.block(n, &MD[i], sizeof MD[i]);
+    std::snprintf(n, sizeof n, "start%d", i + 1); k.block(n, &EC[i], sizeof EC[i]);
+    std::snprintf(n, sizeof n, "drive%d", i + 1); k.block(n, &AC[i], sizeof AC[i]);
+    std::snprintf(n, sizeof n, "rdnp%d", i + 1); k.block(n, &RDN[i], sizeof RDN[i]);
+    std::snprintf(n, sizeof n, "spin%d", i + 1); k.block(n, &SPN[i], sizeof SPN[i]);
+    std::snprintf(n, sizeof n, "fthr%d", i + 1); k.block(n, &FTH[i], sizeof FTH[i]);
+    std::snprintf(n, sizeof n, "wind%d", i + 1); k.block(n, &WMS[i], sizeof WMS[i]);
+    std::snprintf(n, sizeof n, "point%d", i + 1); k.block(n, &PPT[i], sizeof PPT[i]);
+  }
+  Eng &e = S.en;
+  KEEP(e.nh, e.nl, e.np, e.trq, e.itt, e.ff, e.oil_t, e.oil_p, e.running, e.starting, e.feathered);
+  if (k.save) return;
+  load_hold[0] = load_hold[1] = 0;
+  for (int i = 0; i < 2; i++) {                            // the simulator's engine is brought to the same point at once, no start and no run-down
+    const double np = EA[i].np.get(); const bool fast = std::fabs(np - sl_np[i]) < 0.08 * std::fmax(500, sl_np[i]);   // (read before anything is written)
+    sl_ok[i] = (EA[i].comb.get() > 0.5) == sl_comb[i] && (!sl_comb[i] || k.gnd || (fast && std::fabs(EA[i].n1.get() - sl_n1[i]) < 4));
+    EA[i].comb.set(sl_comb[i] ? 1 : 0);
+    if (!sl_comb[i]) { EA[i].n1.set(sl_n1[i]); EA[i].np.set(0); sl_cov[i] = 0; }   // it stands at once
+    else {
+      if (!fast) sl_hold[i] = 0.3;
+      sl_md[i] = MD[i]; sl_pl[i] = PW.pl[i]; sl_cov[i] = 1; sl_gnd = k.gnd; sl_cov_t[i] = sl_age[i] = 0;
+    }
+    AC[i].off_t = sl_comb[i] ? 0 : 1e9;
+    AC[i].nh_prev = -1; AC[i].np_prev = -1;
+  }
+}
+bool slot_engines_coming() { return sl_up(0) || sl_up(1); }      // its propellers still run up
+bool slot_engines_there() { return sl_ok[0] && sl_ok[1]; }   // the simulator's engines run as they did when the state was saved
+// ---- end of state slots
 
 }  // namespace dh8d
 

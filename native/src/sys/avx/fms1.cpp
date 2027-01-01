@@ -1,7 +1,7 @@
 #include "fms_pg.h"
 #include "avx_screens.h"
 #include "../clicks/clicks_state.h"
-namespace dh8d { extern double g_ff_k[2]; }   // engines.cpp
+namespace dh8d { extern double g_ff_k[2], g_ff_apu; extern int g_fms_apu; }   // engines.cpp, apu.cpp
 namespace dh8 { namespace misc { namespace radio_msfs { double com_name_unit(int unit, double real_khz); double com_real(double name_khz); void com_tuned(int unit, double name_khz); } } }
 
 namespace dh8 {
@@ -64,7 +64,8 @@ static void read_sensors() {
   POS.wind_dir = norm360(s_wdir.get() + POS.magvar);   // true
   POS.wind_spd = s_wspd.get();
   POS.sat = s_sat.get();
-  POS.fob = s_fob.get();
+  POS.fob_tanks = s_fob.get();
+  POS.fob = std::fmax(0, POS.fob_tanks + PERF.fob_off);
   double tot = 0;
   for (int e = 0; e < NENG; e++) {
     double v = s_ff[e].get() * 3600 * dh8d::g_ff_k[e];   // same factor as the engine display (fuel_flow_scalar)
@@ -73,6 +74,7 @@ static void read_sensors() {
     POS.ffe[e] = v; tot += v;
   }
   POS.ff = tot;
+  POS.ff_apu = dh8d::g_fms_apu && has(FUELD.ff_man[NENG]) ? FUELD.ff_man[NENG] : dh8d::g_ff_apu;
   POS.gw = s_gw.get();
   POS.zulu = s_zulu.get();
   POS.valid = PWR.on && PWR.boot_t >= 3;
@@ -94,7 +96,7 @@ static void power_update(double dt) {
       // resume: STANDBY RESUME after OFF/STBY, POWER FAIL after a power interruption
       PWR.resume_kind = PWR.off_reason == "STBY" ? "STBY" : "POWER"; PWR.off_time = off;
       UI.page = "STBY";
-    } else { PWR.accepted = false; UI.page = "INIT"; }
+    } else { PWR.accepted = false; UI.page = "INIT"; PERF.dbchk = false; }
     { static int lv_sp = -2; static bool used[3] = {false, false, false}; if (lv_sp == -2) lv_sp = dh8::lvar_id("DH8D_SPAWN");
       const int fi = FMS_ID == 2 ? 2 : 1;
       if (!used[fi] && !PWR.accepted && UI.page == "INIT" && lv_sp >= 0 && dh8::lvar_get(lv_sp) >= 3) {
@@ -147,6 +149,7 @@ static void frame(double dt) {
   perf_update(dt);
   if (f1) dl_update(dt);
   if (!UI.err.empty()) { UI.err_t -= dt; if (UI.err_t <= 0) UI.err = ""; }
+  search_tick(dt);
   // panel MSG lamp: flashes slowly while a message is unread
   bool mn = msg_new_count() > 0;
   set(CUR->u_msg, (mn && (!msg_flashing() || msg_blink_on())) ? 1 : 0);
@@ -272,8 +275,21 @@ extern "C" __attribute__((export_name("dh8d_cdu_state"))) const char *dh8d_cdu_s
   for (int o = 0; o < (v.overlay ? 2 : 1); o++)
     for (int r = 1; r <= 11; r++) for (int c = 1; c <= 24; c++) {
       const Cell &x = o ? v.ov_cells[r][c] : v.cells[r][c];
-      b[n++] = x.ch == ARR_L ? '{' : x.ch == ARR_R ? '}' : x.ch >= 32 ? x.ch : x.ch ? '~' : ' ';
+      b[n++] = x.ch == ARR_L ? '{' : x.ch == ARR_R ? '}' : x.ch == ARR_U ? '^' : x.ch == ARR_D ? '_' : x.ch >= 32 ? x.ch : x.ch ? '~' : ' ';
       b[n++] = (char)('a' + x.col); b[n++] = (char)('0' + (x.inv ? 1 : 0) + (x.small ? 2 : 0));
     }
   b[n] = 0; return b;
 }
+#ifdef DH8D_EFB_SMOKE
+// test builds: the waypoints of the plan with the centre of each arc
+extern "C" __attribute__((export_name("dh8d_test_arcs"))) const char *dh8d_test_arcs() {
+  using namespace dh8::avx::fms;
+  static std::string s; s.clear(); char b[160];
+  for (const auto &it : FPL.items) if (it.t == IT_WPT) {
+    if (it.arc.has) std::snprintf(b, sizeof b, "%s %.6f %.6f %.3f %c %s\n", it.w.id.c(), it.arc.c.lat, it.arc.c.lon, it.arc.r, it.arc.dir, it.arc.c.id.c());
+    else std::snprintf(b, sizeof b, "%s -\n", it.w.id.c());
+    s += b;
+  }
+  return s.c_str();
+}
+#endif

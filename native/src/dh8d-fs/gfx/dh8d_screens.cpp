@@ -7,6 +7,7 @@
 #include <cstring>
 #include <string>
 #include "../cb.h"
+#include "../keep.h"
 #include "dh8d_disp.h"
 #include "../sys.h"
 #include "disp_api.h"
@@ -229,7 +230,7 @@ bool att_one() { return std::lround(ctl(ATT_HDG_SRC1)) != 1; }
 static int lv_vb[5] = {-1, -1, -1, -1, -1}, lv_vb2[5] = {-1, -1, -1, -1, -1}, lv_dh[2] = {-1, -1}, lv_mda[2] = {-1, -1};
 static double vb_seen[5] = {-1, -1, -1, -1, -1};   // captain set as left by the panels last frame
 static bool vb_passed[2][3];
-static bool vb_v1r_off = false;
+static bool vb_v1r_off = false, vb_flown = false;
 static int lv_sel[2], lv_set[2], lv_mins[2], lv_minsinc[2], lv_bugsel[2], lv_minsel[2], lv_aural = -1;
 static double sel_prev[2];
 static void bind_icp() {
@@ -267,7 +268,7 @@ static void icp_update() {
   air_t = S.hy.wow ? 0 : air_t + dt();
   const bool gnd = air_t < 1.0;
   // a skip on the take-off roll brings them back, after a real lift-off (1 s) they stay off until SEL is pressed on the ground
-  static bool flown = false;
+  bool &flown = vb_flown;
   static double sel_t[2] = {0, 0};
   const bool vset = gnd && S.ias < 50;   // V1 / VR / V2 can be selected
   if (!gnd) flown = true;
@@ -734,11 +735,12 @@ static void clk_step(int s, int d) {
 }
 
 // time from the satellite receivers of the FMS: one of the two has power, is warm and has found its satellites (40 s, estimate; at once in a loaded state)
+static double gps_on = -1e9, gps_load = -1e9, isi_load = -1e9, isi_on = -1; static int gps_seq = -1, isi_seq = -1;   // -1e9 = no power / no load
 static bool gps_time() {
-  static int lf = -2, seq = -1; static double on_t = -1, load_t = -99; if (lf == -2) lf = lv("DH8D_FAIL_CLK_GPS");
+  static int lf = -2; double &on_t = gps_on, &load_t = gps_load; int &seq = gps_seq; if (lf == -2) lf = lv("DH8D_FAIL_CLK_GPS");
   const double t = now(); const bool p = (cbp(CB_FMS1) && !cold_dark(CU_FMS1)) || (cbp(CB_FMS2) && !cold_dark(CU_FMS2));
   if (seq != state_load_seq() || t < load_t) { seq = state_load_seq(); load_t = t; }
-  if (!p) on_t = -1; else if (on_t < 0 || on_t > t) on_t = t;
+  if (!p) on_t = -1e9; else if (on_t < -1e8 || on_t > t) on_t = t;
   if (p && t - load_t < 5) on_t = t - 60;
   return p && t - on_t > 40 && lvg(lf) < 0.5;
 }
@@ -756,7 +758,7 @@ static void logic_update() {
   ed_reversion();
   // standby instrument: 90 s of alignment after power-up, none after a loaded state; setting knob 740 .. 1100 hPa, STD sets 1013 hPa,
   // + and - keys: brightness (L:DH8D_ISIS_BRT 1 .. 10). L:DH8D_ISIS_BARO_UP / _DN: the setting for hardware panels, 1 hPa each
-  { static int seq = -1, l_al = -1; static double on0 = -1, load_t = -99; if (l_al < 0) l_al = lv("DH8D_ISI_ALIGN");
+  { static int l_al = -1; int &seq = isi_seq; double &load_t = isi_load, &on0 = isi_on; if (l_al < 0) l_al = lv("DH8D_ISI_ALIGN");
     if (seq != state_load_seq() || t < load_t) { seq = state_load_seq(); load_t = t; }
     if (U[U_ESID].on_t != on0) { on0 = U[U_ESID].on_t; L.isi_end = on0 + 90; }
     if (t - load_t < 5) L.isi_end = 0;
@@ -839,6 +841,26 @@ static void logic_update() {
   for (int i = 0; i < 2; i++) L.fuel_temp[i] = lag(L.fuel_temp[i], S.tat, 900, dt());
   du_low();
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(screens) {
+  static const char *const B1[5] = {"v1", "vr", "v2", "ref1", "ref2"}, *const B2[5] = {"v1_fo", "vr_fo", "v2_fo", "ref1_fo", "ref2_fo"};
+  for (int i = 0; i < 5; i++) { k.lvar(B1[i], lv_vb[i]); k.lvar(B2[i], lv_vb2[i]); if (!k.save) vb_seen[i] = lvg(lv_vb[i]); }
+  k.lvar("dh1", lv_dh[0]); k.lvar("dh2", lv_dh[1]); k.lvar("mda1", lv_mda[0]); k.lvar("mda2", lv_mda[1]);
+  k.lvar("bugsel1", lv_bugsel[0]); k.lvar("bugsel2", lv_bugsel[1]);
+  KEEP(vb_passed, vb_v1r_off, vb_flown);
+  KEEP_T(gps_on);
+  for (int i = 0; i < U_COUNT; i++) { char n[12]; std::snprintf(n, sizeof n, "unit%d", i); double v[2] = {U[i].pwr ? 1.0 : 0.0, U[i].on_t < 0 ? 0 : now() - U[i].on_t}; if (k.num(n, v, 2) && !k.save) { U[i].pwr = v[0] > 0.5; U[i].on_t = now() - v[1]; } }
+  double al = std::fmax(0, L.isi_end - now()), cr[2], et[2], er[2];
+  for (int s = 0; s < 2; s++) {                             // the clocks go on counting from where they stood
+    cr[s] = L.chr_state[s] == 1 ? now() - L.chr_t0[s] : 0; er[s] = L.et_t0[s] >= 0; et[s] = L.et_acc[s] + (er[s] > 0.5 ? now() - L.et_t0[s] : 0);
+  }
+  KEEP(L.esid_baro, L.esid_std, al, L.isi_brt, L.chr_state, cr, L.chr_hold, et, er, L.clk_row, L.clk_dim, L.clk_mode, L.clk_off, L.clk_loff, L.clk_gps, L.clk_int, L.clk_seen, L.all_page, L.sys_page, L.fuel_temp);
+  if (k.save) return;
+  L.isi_end = now() + al; isi_seq = gps_seq = state_load_seq(); isi_load = gps_load = -1e9; isi_on = U[U_ESID].on_t;
+  for (int s = 0; s < 2; s++) { L.chr_t0[s] = now() - cr[s]; L.et_acc[s] = et[s]; L.et_t0[s] = er[s] > 0.5 ? now() : -1; L.clk_set[s] = 0; L.clk_mt[s] = L.et_press[s] = -1; }
+}
+// ---- end of state slots
 
 }  // namespace gfx
 }  // namespace dh8d

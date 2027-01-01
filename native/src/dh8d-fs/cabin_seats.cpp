@@ -5,6 +5,7 @@
 //  L:DH8D_CABG_S<z>   seat zone z: 0 everything shut, drawn as part of the seats; 1 seat parts drawn one by one, 2 blinds, 3 both.
 //  L:DH8D_CAB_SEATS   0 = none of this: all home, no click boxes (1 after loading). The same without a cabin (L:DH8D_CAB_ENABLE 0).
 #include "sys.h"
+#include "keep.h"
 #include "rec.h"
 #include "dh8d.h"
 #include "sound_mech.gen.h"
@@ -93,6 +94,21 @@ static void update() {
   }
   for (int b = 0; b < BANKS; b++) put(b, z_is[kZone[b]] >> (blind(b) ? 1 : 0) & 1 ? shown(b) : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cabin_seats) {
+  for (int b = 0; b < BANKS; b++) {
+    State &s = st[b]; char n[12]; std::snprintf(n, sizeof n, "bank%d", b + 1);
+    double v[3 * SEAT_PARTS + 3];
+    for (int i = 0; i < SEAT_PARTS; i++) { v[i] = s.at[i]; v[SEAT_PARTS + i] = s.want[i]; v[2 * SEAT_PARTS + i] = s.dir[i]; }
+    v[3 * SEAT_PARTS] = s.mv; v[3 * SEAT_PARTS + 1] = s.last; v[3 * SEAT_PARTS + 2] = s.busy ? 1 : 0;
+    if (!k.num(n, v, 3 * SEAT_PARTS + 3) || k.save) continue;
+    for (int i = 0; i < SEAT_PARTS; i++) { s.at[i] = v[i]; s.want[i] = (signed char)v[SEAT_PARTS + i]; s.dir[i] = (signed char)v[2 * SEAT_PARTS + i]; }
+    s.mv = (int)v[3 * SEAT_PARTS]; s.last = (int)v[3 * SEAT_PARTS + 1]; s.busy = v[3 * SEAT_PARTS + 2] > 0.5; s.frame = -1;
+  }
+}
+// ---- end of state slots
+
 }  // namespace seats
 }  // namespace dh8d
 

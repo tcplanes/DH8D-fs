@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "rec.h"
+#include "keep.h"
 #include "sys.h"
 #include "pwr.h"
 #include "efb/efb.h"
@@ -259,6 +260,12 @@ static void update() {
     load_seq = state_load_seq();
     cur = FlightRec{}; cur.out = cur.off = cur.on = cur.in = -1;
     std::snprintf(cur.from, sizeof cur.from, "----"); std::snprintf(cur.to, sizeof cur.to, "----");
+  }
+  if (state_loading()) {                                             // a saved state is put back: nothing of it was flown
+    load_seq = state_load_seq() - 1;
+    for (int i = 0; i < 2; i++) run_prev[i] = S.en.running[i];
+    apu_prev = S.en.apu_run; alt_ext_prev = SX.gear_alt_ext; touched_prev = SX.touched_rwy; ap_prev = S.ap.ap;
+    return;
   }
   if (state_load_seq() != load_seq) {                                // flight reload / teleport: no logbook phase across it
     load_seq = state_load_seq();

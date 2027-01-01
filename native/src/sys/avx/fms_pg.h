@@ -36,6 +36,8 @@ bool leg_data(const Wpt *a, const Wpt *b, double *crs, double *dist);
 int fpl_wpt_list(int from, int *out, int max);   // flight plan lines (WPT) from `from` (0 = TO line or 1)
 int fpl_rows(int *out, int max);
 const char *fpl_eta_txt(int k, int ti);
+void fpl_compressed();   // FPL MENU: the plan with nine waypoints on a page
+void fpl_clearance();    // FPL MENU: the plan in clearance language
 bool fpl_wind_at(int k, double *wd, double *ws);
 const char *nav_status(int *col);
 void nav_top(View &v, bool nxmode, bool notimes = false);

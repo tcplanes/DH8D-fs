@@ -14,10 +14,13 @@
 #include "pwr.h"
 #include "afcs.h"
 #include "refuel.h"
+#include "keep.h"
 #include <cstdio>
 #include <cstring>
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static bool fans_cold = false;
 
 const WDef kWarn[W_COUNT] = {
 #define DH8D_WX_DEF(ID, LEG, K, R, C, F) {#ID, LEG, K, R, C, (unsigned short)(F)},
@@ -314,7 +317,7 @@ static void update() {
   // display cooling: FANS FAIL on the ED with an engine running while the flight compartment is colder than 5 C (cold
   // soak; clears as it warms), AVIONICS caution on the ground through the rule below
   {
-    static bool fans = false;
+    bool &fans = fans_cold;
     if ((en.running[0] || en.running[1]) && ai.fd_t < 5) fans = true;
     if (ai.fd_t >= 5.5 || !pwr) fans = false;
     c[W_FANS_FAIL] = fans;
@@ -392,6 +395,12 @@ static void update() {
     if (last_out[i] != o) { lvs(lv_out[i], o); last_out[i] = o; }
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(warn) {
+  KEEP(fans_cold);
+  KEEP(pw_t, gear_dis_t, adc_t, askid_t, gen_load_t, acg_t, acg_was); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

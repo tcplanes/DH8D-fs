@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "keep.h"
 #include "cabin.h"
 #include "cb.h"
 #include "rec.h"
@@ -109,6 +110,11 @@ static void update() {
     const int v = hold[g] > 0; if (v != g_is[g]) lvs(l_grp[g], g_is[g] = v);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cabin_open) { KEEP(way, drw, lavdoor); }
+// ---- end of state slots
+
 }  // namespace cabin
 }  // namespace dh8d
 

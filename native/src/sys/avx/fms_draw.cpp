@@ -51,7 +51,7 @@ void build_cdu_view(View &v) {
   if (UI.dim_inset) sw_dim_build(v);
   fms_relabel(v);   // own sensors / the other FMS numbered from its side
   bool msgs = msg_new_count() > 0;
-  if (!UI.err.empty()) v.err = fms_label(UI.err.c());
+  if (!UI.err.empty() && !bad_entry()) v.err = fms_label(UI.err.c());   // an invalid entry has no text, its field flashes
   if (sw_title(v, p, msgs, msg_flashing() && !msg_blink_on())) return;
   // title row
   if (!v.notitle) {

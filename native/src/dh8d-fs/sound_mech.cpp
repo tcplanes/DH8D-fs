@@ -1,4 +1,6 @@
 #include "cabin.h"
+#include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include "gear_alt.h"
 #include "dh8d.h"
@@ -34,7 +36,7 @@ static void play(int ch, int ev, double delay = 0, double drop = 0.35, double g 
   if (npend < kPend) pend[npend++] = {t, (short)ch, (short)ev, drop, g};
 }
 static double click_g(int kind) { return kind >= K_FGE_HDG || (kind >= K_PB && kind <= K_ENC_PUSH) || kind == K_YOKE_SW ? 0.25 : 1; }
-static void click(int zone, int kind) { play(zone, kind, 0, kind == K_ENC || kind == K_CARD || (kind >= K_FGE_CRS1 && kind <= K_FGE_BARO) ? 0.05 : 0.3, click_g(kind)); }
+static void click(int zone, int kind) { if (state_loading()) return; play(zone, kind, 0, kind == K_ENC || kind == K_CARD || (kind >= K_FGE_CRS1 && kind <= K_FGE_BARO) ? 0.05 : 0.3, click_g(kind)); }
 static void mplay(int m, int ev, double delay = 0) { play(Z_N + m, ev, delay); }
 void door_at(int ev) { mplay(M_DR, ev); }                    // exits: handle and leaf, heard where they are (doors.cpp)
 void click_at(int zone, int kind) { click(zone, kind); }     // for parts that are not panel controls (visor.cpp)
@@ -60,13 +62,13 @@ static void channels() {
 // ---- loops -------------------------------------------------------------------------------------------------------------------------
 struct Loop { const char *name; double up, dn; int id; double amp, out; };
 enum { AV_FAN, PACK, RECIRC, FUELP, WIP_L, WIP_R, PTU, PTU_X, GEAR, GEAR_X, TRIM, ROLL, ROLL_I, BRK, BRK_X, NWS, RAIN_I, RAIN_X, WIND_I, WIND_X, GEAR_A, FLAP_A,
-       AMB, RUMB, NOSE_W, THUMP, APU_X, APU_I, L_N };
+       AMB, RUMB, NOSE_W, THUMP, APU_X, APU_I, AIR_U, L_N };
 static Loop LP[L_N] = {
   {"DH8DSND_AV_FAN", .8, 1.5}, {"DH8DSND_PACK_AIR", 1.0, 1.5}, {"DH8DSND_RECIRC", 1.0, 1.5}, {"DH8DSND_FUEL_PUMP", .25, .4}, {"DH8DSND_WIPER_L", .04, .06}, {"DH8DSND_WIPER_R", .04, .06},
   {"DH8DSND_HYD_PTU", .2, .3}, {"DH8DSND_HYD_PTU_EXT", .2, .3}, {"DH8DSND_GEAR_INT", .25, .25}, {"DH8DSND_GEAR_EXT", .25, .25},
   {"DH8DSND_TRIM_MOTOR", .05, .08}, {"DH8DSND_ROLL", .25, .3}, {"DH8DSND_ROLL_INT", .25, .3}, {"DH8DSND_BRAKE_INT", .3, .2}, {"DH8DSND_BRAKE_EXT", .3, .2}, {"DH8DSND_NWS", .08, .15},
   {"DH8DSND_RAIN_INT", .8, .8}, {"DH8DSND_RAIN_EXT", .8, .8}, {"DH8DSND_WIND_INT", .6, .6}, {"DH8DSND_WIND_EXT", .6, .6}, {"DH8DSND_GEAR_AIR", .4, .4}, {"DH8DSND_FLAP_AIR", .6, .6},
-  {"DH8DSND_CK_AMBIENT", .4, .5}, {"DH8DSND_CK_RUMBLE", .5, .7}, {"DH8DSND_NOSE_W", .12, .06}, {"DH8DSND_RWY_THUMP", .3, .12}, {"DH8DSND_APU_EXT", .25, .06}, {"DH8DSND_APU_INT", .6, .8}};
+  {"DH8DSND_CK_AMBIENT", .4, .5}, {"DH8DSND_CK_RUMBLE", .5, .7}, {"DH8DSND_NOSE_W", .12, .06}, {"DH8DSND_RWY_THUMP", .3, .12}, {"DH8DSND_APU_EXT", .25, .06}, {"DH8DSND_APU_INT", .6, .8}, {"DH8DSND_AIR_UNIT", 2.2, 1.4}};
 static void loop(int l, double amp) { LP[l].amp = clamp(amp, 0, 1.0); }
 static int id_apu_start, id_apu_stop;                      // counters (one slot each)
 
@@ -274,6 +276,7 @@ static void systems(double kSys, double kEng) {
   if (rpm < 0.85 && apu0 >= 0.85 && t_run > 2) { sdbg::shotv(id_apu_stop, 0); lvs(id_apu_stop, lvg(id_apu_stop) + 1); }
   apu0 = rpm;
   loop(APU_X, kEng * sm(0.85, 1.0, rpm)); loop(APU_I, kEng * sm(0.3, 1.0, rpm));
+  loop(AIR_U, S.on_ground && GAIR.conn ? kSys * (0.85 + 0.15 * clamp(GAIR.flow, 0, 1)) : 0);      // the engine of the unit runs as long as it is connected
 }
 
 static AV a_rwy{"ON ANY RUNWAY", "bool", 0}, a_nose{"GEAR IS ON GROUND", "bool", 0}, a_surf{"SURFACE TYPE", "enum", 0};

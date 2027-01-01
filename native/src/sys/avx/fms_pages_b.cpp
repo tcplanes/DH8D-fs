@@ -252,8 +252,8 @@ static int arr_which(const char *c) {
 static int arr_n() { int w = arr_which(UI.cur.c()); if (w < 0) return 1; int n = arr_list(w, L_); int p = (n + 7) / 8; return p < 1 ? 1 : p; }
 static void arr_pair(View &v, int r, const char *tr, const char *pr, const char *trid, const char *prid, int maxw) {
   const char *ts = (tr && *tr) ? tr : "-----", *ps = (pr && *pr) ? pr : "------";
-  if (cur_is(trid) && !UI.buf.empty()) ts = UI.buf.c();
-  if (cur_is(prid) && !UI.buf.empty()) ps = UI.buf.c();
+  if (cur_is(trid)) ts = ent_text(ts);
+  if (cur_is(prid)) ps = ent_text(ps);
   bool act = cur_is(trid) || cur_is(prid);
   maxw -= act ? 1 : 0;
   char tsb[40], psb[40];
@@ -261,9 +261,9 @@ static void arr_pair(View &v, int r, const char *tr, const char *pr, const char 
   int lt = slen(tsb), lp = slen(psb);
   if (lt + 1 + lp > maxw) { int m = maxw - lt - 1; if (m < 1) m = 1; if (m < lp) psb[m] = 0; lp = slen(psb); }
   int c0 = 25 - (lt + 1 + lp);
-  V_put(v, r, c0, tsb, C_G, false, cur_is(trid));
+  V_put(v, r, c0, tsb, C_G, false, cur_is(trid) && ent_lit());
   V_put(v, r, c0 + lt, ".", C_G);
-  V_put(v, r, c0 + lt + 1, psb, C_G, false, cur_is(prid));
+  V_put(v, r, c0 + lt + 1, psb, C_G, false, cur_is(prid) && ent_lit());
   if (act) V_put(v, r, c0 - 1, "#", C_A);
 }
 static void arr_open() {

@@ -1,9 +1,12 @@
 #include "cb.h"
+#include "keep.h"
 #include "dh8d.h"
 #include "pwr.h"
 #include "sys.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static bool vane_lost[2] = {false, false};
 
 Warn2 W2;
 static int lv_fspm[2] = {-1, -1}, lv_fpush = -1, lv_ratest = -1, lv_spm = -1;
@@ -51,6 +54,7 @@ static double vmo(double alt) {
   return V[5];
 }
 
+static double cfg_spl_t = 0;
 static void update() {
   const double t = dt();
   const bool dc = S.el.dc_any();
@@ -89,7 +93,7 @@ static void update() {
     test_t[i] = test[i] ? test_t[i] + t : 0;
     shk_ok[i] = lvg(lv_fshk[i]) < 0.5;
     // faults that do not stop the stall warning (shaker motor, vane heater lost in flight) light #n STALL SYST FAIL only 30 s after the landing
-    static bool vane_f[2] = {false, false};
+    bool (&vane_f)[2] = vane_lost;
     if (!vane_ok[i]) vane_f[i] = true; else if (!dc || ac || !S.on_ground) vane_f[i] = false;
     W2.spm_fail[i] = dc && (!spm_ok[i] || ((!shk_ok[i] || vane_f[i]) && gnd_t > 30));
   }
@@ -152,7 +156,7 @@ static void update() {
   const bool bad_trim = trim < 0.25 / 12.0 || trim > 5.75 / 12.0;
   // spoilers: the panels themselves, both wings up = ground position (one wing alone = roll control). The MSFS spoiler handle is no part of this aircraft
   const auto up = [](int l, int r) { return std::fmin(SX.splr[l], SX.splr[r]) > 0.1; };
-  static double spl_t = 0;                                                       // the panels need a moment to go down when the power comes up
+  double &spl_t = cfg_spl_t;                                                       // the panels need a moment to go down when the power comes up
   spl_t = SX.splr_gnd[0] || SX.splr_gnd[1] || up(0, 3) || up(1, 2) ? spl_t + dt() : 0;
   const bool bad_spl = spl_t > 0.5;
   const bool bad_flap = fi < 1 || fi > 3, bad_cl = S.en.cl[0] < 3.5 || S.en.cl[1] < 3.5, bad_park = a_park.get() > 0.5;
@@ -170,6 +174,12 @@ static void update() {
   lvs(lv_shaker, shaker); lvs(lv_pusher, pusher); lvs(lv_stall, shaker);
   lvs(lv_ovspd, W2.ovspd); lvs(lv_tocfg, W2.to_cfg);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(stall) {
+  KEEP(vane_lost);
+  KEEP(vane_aoa, shaker_hold, cfg_spl_t); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

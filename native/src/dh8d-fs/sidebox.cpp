@@ -5,6 +5,7 @@
 //  L:DH8D_MAPHOLD_L_POS / _R_POS  0 .. 100, in step with the model: 80 frames per second, the first 14 = the turn latch, then the table
 //  sounds                       latch when it lets go or catches, stop when the table is level: existing panel sounds of the side concerned
 #include "dh8d.h"
+#include "keep.h"
 #include "refuel.h"
 #include "sound_mech.gen.h"
 #include <cmath>
@@ -42,6 +43,10 @@ static void update() {
     if (p != was || settle) lvs(id_pos[i], p);
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(sidebox) { k.lvar("left", id_cmd[0]); k.lvar("right", id_cmd[1]); KEEP(pos); }
+// ---- end of state slots
 
 }  // namespace sidebox
 }  // namespace dh8d

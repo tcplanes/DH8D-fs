@@ -12,6 +12,7 @@
 //  Drawn positions: L:DH8D_GEAR_CDOOR_POS, DH8D_GEAR_FDOOR_POS (doors), DH8D_GEAR_ALT_REL_POS, DH8D_GEAR_NOSE_POS (handles), DH8D_GEAR_PUMP_POS (lever), all 0..1.
 //  Doors 0.7 s, handle travel 0.55 s without load, rewind 0.4 s.
 #include "gear_alt.h"
+#include "keep.h"
 #include <algorithm>
 #include <cmath>
 #include "sys.h"
@@ -92,5 +93,11 @@ void gear_alt_step(double t, bool mains_free, bool mains_locked) {
 
   lvs(lv_cp, cpos); lvs(lv_fp, fpos); lvs(lv_mp, hm.x); lvs(lv_np, hn.x); lvs(lv_pp, pump_x);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(gear_alt) {
+  KEEP(GA.cdoor, GA.fdoor, GA.doors_m, GA.legs_m, GA.doors_n, GA.legs_n, GA.stowed, GA.handle, GA.stiff, GA.strokes);
+}
+// ---- end of state slots
 
 }  // namespace dh8d

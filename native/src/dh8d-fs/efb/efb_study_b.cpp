@@ -239,8 +239,13 @@ void page_air() {
   T(775, 360, fm("%.1f C", a.cab_t), 22, K.air, ui::C, true);
   T(985, 330, "FLT DECK", 16, K.txt, ui::C, true);
   T(985, 358, fm("%.1f C", a.fd_t), 20, K.air, ui::C, true);
-  { const float d[8] = {560, 330, 600, 330, 600, 420, 700, 420}; pipe(d, 4, pk ? F_FLOW : F_DEAD, K.air, 5); }
-  { const float d[8] = {560, 500, 610, 500, 610, 460, 960, 460}; pipe(d, 4, pk ? F_FLOW : F_DEAD, K.air, 5); }
+  const bool ga = GAIR.conn && !pk && GAIR.flow > 0.2;               // ground connection: check valve, then the same ducts
+  unit(400, 600, 160, 60, "GROUND AIR", GAIR.conn ? fm("%.0f C", GAIR.supply) : "not connected", GAIR.conn ? 1 : 0, K.air);
+  { const float d[6] = {560, 630, 605, 630, 605, 420}; pipe(d, 3, ga ? F_FLOW : GAIR.conn ? F_PRESS : F_DEAD, K.air, 4); }
+  valve(584, 630, 13, ga, false, K.air, nullptr);
+  T(400, 680, "check valve: shut while a pack runs", 13, K.faint);
+  { const float d[8] = {560, 330, 600, 330, 600, 420, 700, 420}; pipe(d, 4, pk || ga ? F_FLOW : F_DEAD, K.air, 5); }
+  { const float d[8] = {560, 500, 610, 500, 610, 460, 960, 460}; pipe(d, 4, pk || ga ? F_FLOW : F_DEAD, K.air, 5); }
   if (a.recirc) { const float r[6] = {880, 270, 700, 270, 700, 400}; pipe(r, 3, F_FLOW, K.dim, 3); T(790, 262, "recirc fan", 13, K.dim, ui::C); }
   // outflow valve aft
   const bool dump = a.dump;
@@ -273,6 +278,8 @@ void page_air() {
   key("Cabin rate", fm("%+.0f fpm", a.cab_rate), K.txt);
   key("Duct cabin / deck", a.packs || a.duct_t[0] != 0 ? fm("%.0f / %.0f C", a.duct_t[0], a.duct_t[1]) : "-- / -- C", SX.duct_hot[0] || SX.duct_hot[1] ? K.amber : K.txt);
   key("Bleed 1 / 2 / APU", fm("%s / %s / %s", a.bleed[0] ? "ON" : "off", a.bleed[1] ? "ON" : "off", a.apu_bleed_open ? "OPEN" : "shut"), K.txt);
+  if (GAIR.conn && pk) say(2, "Ground air is connected, but a running pack holds the check valve shut: PACKS off to let it in.");
+  else if (ga) say(0, "Ground air enters behind the packs and feeds both supply ducts, without bleed air or power. It cannot pressurise.");
   if (!man_on) say(0, "No bleed air: packs and pressurisation are inactive. On the ground the APU bleed can condition the cabin with both engine bleeds OFF.");
   else if (a.apu_bleed_open) say(1, "APU bleed supplies the packs for ground conditioning; it cannot pressurise the aircraft.");
   else say(1, "Engine bleed air feeds the cabin and flight compartment packs (flow %.0f %%). The bleed valves switch from the LP to the HP port at low power.", a.flow * 100);

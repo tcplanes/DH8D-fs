@@ -16,6 +16,7 @@ int dyn(const char *name, char type);  // id for ANY dataref name ("name[i]" = a
 
 double frame_dt();
 double run_time();                     // s since module start
+void run_time_ahead(double t);         // a saved state is loaded: its ages need a clock at least as old
 int frame_sub();                       // sub-step of a long frame: 0 = the first (or only) one
 bool sim_paused_held();
 

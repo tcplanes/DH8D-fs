@@ -1,9 +1,12 @@
 #include <cstdio>
 #include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include "warn.h"
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double boot_frz[6]; static double drain_frz[2]; static bool af_homing = false; static int prop_band = 0; static double boot_shed_t = 0;
 
 static AV a_icepct{"STRUCTURAL ICE PCT", "percent over 100", 0};
 static AV a_sdeice{"STRUCTURAL DEICE SWITCH", "bool", 0}, a_pdeice{"PROP DEICE SWITCH", "bool", 1};
@@ -18,6 +21,7 @@ static int lv_timer = -1, lv_pdf[2] = {-1, -1}, lv_adpt[2] = {-1, -1}, lv_pit[3]
 static int lv_fafd = -1, lv_fpd = -1;
 static int lv_leak[2] = {-1, -1}, lv_lit[2] = {-1, -1}, lv_ptest = -1;
 static double ptest_t = -1, ptest_lock = 0;
+static bool was_on = true;            // PROP DEICE selector, last frame
 static bool ws_hot_latch = false, ptest_prev = false;
 static int lv_swh = -1, lv_idf = -1, lv_bpsi2[2] = {-1, -1}, lv_door[2] = {-1, -1};
 static AV a_palt_i{"PRESSURE ALTITUDE", "feet", 0}, a_cloud{"AMBIENT IN CLOUD", "bool", 0}, a_precip{"AMBIENT PRECIP STATE", "mask", 0}, a_prate{"AMBIENT PRECIP RATE", "millimeters of water", 0};
@@ -145,6 +149,7 @@ static void windows(double t, bool airborne, const Ice &c, bool warm_up) {
   for (int i : lv_set) if (lvg(i) > 0) lvs(i, 0);
 }
 
+static double pane_cold_t[2];
 static void update() {
   Ice &c = S.ic;
   const double t = dt();
@@ -166,7 +171,7 @@ static void update() {
   double side[2];
   if (!iso) { const double p = std::fmax(psi_src[0], psi_src[1]) * (leak[0] || leak[1] ? 0.45 : 1.0); side[0] = side[1] = p; }
   else for (int i = 0; i < 2; i++) side[i] = psi_src[i] * (leak[i] ? 0.2 : 1.0);
-  static double frz[6], frd[2];
+  double (&frz)[6] = boot_frz; double (&frd)[2] = drain_frz;
   { static const int HT[6] = {CB_BOOT_HTR12, CB_BOOT_HTR34, CB_BOOT_HTR12, CB_BOOT_HTR34, CB_BOOT_HTR5, CB_BOOT_HTR6}, DR[2] = {CB_BOOT_DRN_L, CB_BOOT_DRN_R};
     const bool cold = airborne && S.tat < 0;
     for (int k = 0; k < 6; k++) frz[k] = cold && cb_off(HT[k]) ? std::fmin(1, frz[k] + t / 600) : std::fmax(0, frz[k] - t / 120);
@@ -181,7 +186,7 @@ static void update() {
   if (man10 >= 9.5) for (int i = 0; i < 2; i++) if (std::lround(lvg(lv_leak[i])) == 2) lvs(lv_leak[i], 0);
   const bool man_off = man < 1 || man > 6;
   c.af_on = (mode == 1 || mode == 2) && dc;                   // automatic sequence (SLOW / FAST)
-  static bool homing = false;                                 // turned to OFF during the inflations: the timer still finishes the round
+  bool &homing = af_homing;                                 // turned to OFF during the inflations: the timer still finishes the round
   if (dc && !timer_fail && man_off && (c.af_on || (homing && mode == 0))) {
     af_t += t;
     if (c.af_on) af_t = std::fmod(af_t, mode == 2 ? 36.0 + 24 : 36.0 + 144);
@@ -235,7 +240,6 @@ static void update() {
   c.prop_on = on(PROP_DEICE) && ac;
   c.prop_heat[0] = c.prop_heat[1] = false;
   {                                                              // hook value 2 = controller latch-up: one OFF then ON clears it
-    static bool was_on = true;
     static int lv_latch = -1; if (lv_latch < 0) lv_latch = lv("DH8D_FAIL_PROP_DEICE_LATCH");   // EFB failure list
     if (lvg(lv_latch) > 0.5 && lvg(lv_fpd) < 0.5) { lvs(lv_fpd, 2); lvs(lv_latch, 0); }
     if (on(PROP_DEICE) && !was_on && lvg(lv_fpd) > 1.5 && lvg(lv_fpd) < 2.5) lvs(lv_fpd, 0);
@@ -262,7 +266,7 @@ static void update() {
     // one cycle: propeller 1 for `on` s, propeller 2 for `on` s, pause up to on + off s. The band is chosen by the TAT at the start of each cycle
     struct Band { double above, on, off; };                      // TAT above this (C), heating time, time off of each propeller (s)
     static const Band PB[5] = {{-7, 12, 78}, {-12, 45, 80}, {-17, 74, 76}, {-22, 84, 96}, {-999, 92, 108}};
-    static int band = 0;
+    int &band = prop_band;
     const double cyc = PB[band].on + PB[band].off;
     if (prop_t <= 0 || prop_t >= cyc) {
       prop_t = prop_t >= cyc ? prop_t - cyc : 0;
@@ -318,7 +322,7 @@ static void update() {
   if (ws_hot_latch && wl == 1) c.wshld[0] = c.wshld[1] = false; // overheat cut-out at full power
   SX.wshld_hot = dc && ws_hot_latch;
   // a pane still below its threshold temperature 5 min after the selection is a control fault as well (the overheat cut-out has its own light)
-  static double cold_t[2]; bool cold = false;
+  double (&cold_t)[2] = pane_cold_t; bool cold = false;
   for (int i = 0; i < 2; i++) { cold_t[i] = wl == 0 || ws_hot_latch || win_t[i] >= WIN_THR ? 0 : cold_t[i] + t; cold |= cold_t[i] > 300; }
   SX.wshld_ctrl = dc && (ws_ctrl_fail || wcoff[0] || wcoff[1] || cold) && (wl > 0 || wr > 0);
   c.side_wdo = on(SIDE_WDO) && acs[1] && !cb_off(CB_SIDEWDO_HT) && !cb_off(CB_SIDEWDO_CONT);
@@ -381,7 +385,7 @@ static void update() {
 
   boots_outside(t, airborne, side);
 
-  static double man_shed_t = 0;
+  double &man_shed_t = boot_shed_t;
   man_shed_t = mask && !c.af_on ? 60 : std::fmax(0, man_shed_t - t);
   const bool boots_work = c.boot_psi >= 12 && ((c.af_on && !timer_fail) || man_shed_t > 0);
   const int sd = boots_work ? 1 : 0, pd = c.prop_on && !prop_fault ? 1 : 0;
@@ -392,6 +396,14 @@ static void update() {
   kev_once("ANTI_ICE_SET_ENG1", door[0] > 0.5 ? 1 : 0, k_eai1);   // bypass door open = engine ice protection
   kev_once("ANTI_ICE_SET_ENG2", door[1] > 0.5 ? 1 : 0, k_eai2);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(ice) {
+  KEEP(boot_frz, drain_frz, af_homing, prop_band, boot_shed_t);
+  KEEP(no_air, af_t, prop_t, wiper_ph, lowp_t, ws_hot_t, door, last_sd, last_pd, ptest_t, ptest_lock, ws_hot_latch, ptest_prev, hp_port, to_t, was_on);
+  if (k.here()) { KEEP(probe_ice, vane_ice, boot_cmd, b_inf, b_ice, b_shed, b_up, win_t, win_ice, win_fog, win_e, pane_cold_t); }
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

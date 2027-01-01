@@ -86,9 +86,9 @@ void draw_ground() {
   }
   if (g_push_ui) { draw_pushback(); return; }
 
-  card(780, 490, 716, 160, "Ground equipment");
-  if (button_t(1084, 502, 194, 46, "Nose gear lock", "nose:lock", nose_lock_on() ? B_ON : B_NORMAL, stopped_on_ground(), 24)) nose_lock_set(!nose_lock_on());
-  if (button_t(1290, 502, 182, 46, TUG.state ? "Tug connected" : "Pushback", "push:open", TUG.state ? B_ON : B_NORMAL, true, 24)) g_push_ui = true;
+  card(780, 490, 716, 160, "Equipment");
+  if (button_t(1122, 502, 176, 46, "Nose gear lock", "nose:lock", nose_lock_on() ? B_ON : B_NORMAL, stopped_on_ground(), 23)) nose_lock_set(!nose_lock_on());
+  if (button_t(1306, 502, 166, 46, TUG.state ? "Tug connected" : "Pushback", "push:open", TUG.state ? B_ON : B_NORMAL, true, 24)) g_push_ui = true;
   if (toggle(804, 550, 212, "DC GPU", gpu_on(0))) gpu_set(0, !gpu_on(0));
   if (toggle(1040, 550, 212, "AC GPU", gpu_on(1))) gpu_set(1, !gpu_on(1));
   if (toggle(1276, 550, 196, "Chocks", chocks_on())) chocks_set(!chocks_on());

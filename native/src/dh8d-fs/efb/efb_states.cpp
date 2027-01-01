@@ -4,6 +4,7 @@
 #include <cstring>
 #include "../cb.h"
 #include "../coldsoak.h"
+#include "../dh8d_radio.h"
 #include "../gear_alt.h"
 #include "../rec.h"
 #include "../sys.h"
@@ -67,7 +68,7 @@ static const Step kEngines[] = {
   S_(J_SET, "DH8D_START_SEL_POS", 1),
   S_(J_MSG, "After start", 0),
   S_(J_SET, "DH8D_CL1", 2), S_(J_SET, "DH8D_CL2", 2), S_(J_WAIT, "", 2),
-  S_(J_SET, "DH8D_DC_EXT", 0), S_(J_SET, "DH8D_AC_EXT", 0), S_(J_SET, "DH8D_GPU_DC", 0), S_(J_SET, "DH8D_GPU_AC", 0),   // the generators carry the aircraft: ground power off and away
+  S_(J_SET, "DH8D_DC_EXT", 0), S_(J_SET, "DH8D_AC_EXT", 0), S_(J_SET, "DH8D_GPU_DC", 0), S_(J_SET, "DH8D_GPU_AC", 0), S_(J_SET, "DH8D_GND_AIR", 0),   // the generators carry the aircraft: ground power and ground air off and away
   S_(J_SET, "DH8D_BLEED1", 1), S_(J_SET, "DH8D_BLEED2", 1), S_(J_SET, "DH8D_APU_BL", 0), S_(J_SET, "DH8D_APU_GEN", 0), S_(J_WAIT, "", 3), S_(J_SET, "DH8D_APU_PWR", 0),
   S_(J_SET, "DH8D_PITOT1", 1), S_(J_SET, "DH8D_PITOT2", 1), S_(J_SET, "DH8D_PITOT_STBY", 1),
   S_(J_SET, "DH8D_STBY_HYD", 1), S_(J_SET, "DH8D_PTU_CNTRL", 1),
@@ -173,7 +174,7 @@ void state_cancel() {
   if (g_kind >= 0) { toast(T_INFO, "Aircraft state job cancelled"); g_last = 3; g_last_kind = g_kind; g_last_t = now(); g_last_note[0] = 0; }
   g_kind = -1; g_n = 0;
 }
-bool state_busy() { return g_kind >= 0; }
+bool state_busy() { return g_kind >= 0 || slot_running(); }
 int state_kind() { return g_kind; }
 const char *state_step() { return g_kind >= 0 ? g_msg : ""; }
 float state_progress() { return g_n ? (float)g_i / g_n : 0.f; }
@@ -358,8 +359,7 @@ static int pl_apply(char *b, bool fuel) {
         static const char *const kEv[8] = {"COM_RADIO_SET_HZ", "COM_STBY_RADIO_SET_HZ", "COM2_RADIO_SET_HZ", "COM2_STBY_RADIO_SET_HZ",
                                            "NAV1_RADIO_SET_HZ", "NAV1_STBY_SET_HZ", "NAV2_RADIO_SET_HZ", "NAV2_STBY_SET_HZ"};
         for (int e = 0; e < 8; e++) if (r[e] > 1e5) kev(kEv[e], r[e]);
-        if (r[8] > 1e5) kev("ADF_COMPLETE_SET", pl_bcd((unsigned)std::lround(r[8])));
-        if (r[9] > 1e5) kev("ADF2_COMPLETE_SET", pl_bcd((unsigned)std::lround(r[9])));
+        rad_set_adf(0, r[8]); rad_set_adf(1, r[9]);
       }
     } else if (!std::strncmp(ln, "xpdr ", 5)) {
       const int x = std::atoi(ln + 5);
@@ -420,7 +420,7 @@ static void panel_update() {
   static double next_save = 20;
   if (!load_done && now() >= 3.5) {
     load_done = true;
-    if (panel_restore_on()) {
+    if (panel_restore_on() && SET.def_state < LOAD_SLOT) {
       const char *why = nullptr;
       if (state_busy()) toast(T_INFO, "Saved panel state not restored: a takeoff set-up is running");
       else if (panel_restore_now(&why)) toast(T_OK, "Panel state restored (%s)", g_pl_restored_kind == 1 ? "parked: switches, fuel, radios, failures" : "switches, radios, failures");
@@ -479,7 +479,7 @@ static void job_update() {
     switch (s.op) {
       case J_MSG: std::snprintf(g_msg, sizeof g_msg, "%s", s.a); break;
       case J_SET: set_l(s.a, s.v); break;
-      case J_DOORS: for (int d = 0; d < DR_N; d++) if (door_wanted(d)) door_request(d, false); break;   // nobody taxies with a door open
+      case J_DOORS: for (int d = 0; d < DR_N; d++) if (door_wanted(d)) door_request(d, false); chocks_set(false); break;   // nobody taxies with a door open or against the chocks
       case J_KEV: kev(s.a, s.v); break;
       case J_COLD_ALL: cold_all(); break;
       case J_PERF: perf_send_to(); break;

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include "../dh8d.h"
 #include "../efb/efb.h"
+#include "../keep.h"
 
 namespace dh8d {
 namespace card {
@@ -99,6 +100,13 @@ static void update() {
   if (n && !efb::SET.card_hide) { g_page = std::max(0, std::min(NP - 1, g_page + n)); g_crew = true; }
   publish();
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(card) {
+  KEEP(g_page, g_unit, g_crew, sig_to, sig_ld, g_sig_init);
+  if (!k.save) { g_load_seq = state_load_seq(); g_boot_t = -1; }   // the page stays as saved
+}
+// ---- end of state slots
 
 #if defined(DH8D_CARD_SMOKE) || defined(DH8D_EFB_SMOKE)
 // ---- page data for the printed atlas + smoke hooks (never in the shipped module) ---------------------------------------

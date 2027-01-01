@@ -5,6 +5,7 @@
 // share of each unit, 180 s of ground heater, the APU then hangs at 30 % and gives up.
 // L:DH8D_DU_WARM = s left of the unit that needs longest, L:DH8D_APU_COLD 0 / 1, L:DH8D_PREHEAT = s of heater left.
 #include "coldsoak.h"
+#include "keep.h"
 #include "cb.h"
 #include "sys.h"
 #include "../core/core_int.h"
@@ -22,8 +23,9 @@ static double abs_time() {                   // simulator clock, s: a changed ti
 void cold_clear() { const double h = CSK.heat; CSK = ColdSoak{}; CSK.heat = h; }
 void cold_heat(bool on) { CSK.heat = on ? HEAT_T : 0; }
 
+static bool pend = false;                    // the kind of start is not known yet
 void cold_update() {
-  static int l_w = -2, l_a = -2, l_h = -2, l_sp = -2, seq = -1; static double t0 = -100, clk = 0; static bool pend = false;
+  static int l_w = -2, l_a = -2, l_h = -2, l_sp = -2, seq = -1; static double t0 = -100, clk = 0;
   if (l_w == -2) { l_w = lv("DH8D_DU_WARM"); l_a = lv("DH8D_APU_COLD"); l_h = lv("DH8D_PREHEAT"); l_sp = lv("DH8D_SPAWN"); }
   const double t = dt(), c = abs_time(); double skip = c - clk; clk = c;
   if (seq != state_load_seq()) { seq = state_load_seq(); CSK = ColdSoak{}; t0 = now(); pend = true; skip = 0; }
@@ -49,5 +51,9 @@ void cold_update() {
   lvs(l_w, cold_left()); lvs(l_a, CSK.apu ? 1 : 0); lvs(l_h, CSK.heat);
 }
 double cold_left() { double m = 0; for (int u = 0; u < CU_N; u++) m = std::fmax(m, CSK.left[u]); return m; }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(coldsoak) { KEEP(CSK.h_du, CSK.h_apu, CSK.left, CSK.heat, CSK.apu); if (!k.save) pend = false; }
+// ---- end of state slots
 
 }  // namespace dh8d

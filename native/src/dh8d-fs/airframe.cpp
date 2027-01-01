@@ -1,4 +1,5 @@
 #include "cb.h"
+#include "keep.h"
 #include "gear_alt.h"
 #include "sys.h"
 #include "pwr.h"
@@ -17,6 +18,8 @@ void hw_brake_watch(bool on);
 }
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static bool nws_was = true; static double nws_on_t = 7; static double nws_ctr_t = 0;
 
 static AV a_gear[3] = {{"GEAR CENTER POSITION", "percent over 100", 0}, {"GEAR LEFT POSITION", "percent over 100", 0}, {"GEAR RIGHT POSITION", "percent over 100", 0}};
 static AV a_ghandle{"GEAR HANDLE POSITION", "bool", 0}, a_bt_l{"BRAKE LEFT POSITION", "percent over 100", 0}, a_bt_r{"BRAKE RIGHT POSITION", "percent over 100", 0};
@@ -82,6 +85,7 @@ static void init() {
   lv_fas_pair[0] = lv("DH8D_FAIL_INBD_ANTI_SKID"); lv_fas_pair[1] = lv("DH8D_FAIL_OUTBD_ANTI_SKID");
 }
 
+static double as_t = 0, wow_t = 10; static bool as_p0 = false, as_t0 = false, brk_inh = false;   // anti-skid self test; time on the wheels
 static void update() {
   const double t = dt();
   Hyd &h = S.hy;
@@ -276,7 +280,7 @@ static void update() {
   // STEERING set to ON on the ground: the control unit needs 7 s before it steers again, this also brings back a unit that was out of step.
   // In the air, nose leg down: out of step ends with the hand control centred for 1 s
   {
-    static bool was = true; static double t_on = 7, t_c = 0;
+    bool &was = nws_was; double &t_on = nws_on_t; double &t_c = nws_ctr_t;
     const bool o = on(NWS_ARM), step = std::lround(lvg(lv_fnws)) == 2;
     if (o && !was && h.wow) t_on = 0;
     was = o;
@@ -338,7 +342,6 @@ static void update() {
   if (park_want != park_cmd || (park_want != park && now() - park_tx > 1.0)) { kev("PARKING_BRAKE_SET", park_want); park_cmd = park_want; park_tx = now(); }
   // touchdown protection: with the gear up the normal brakes are shut off, and after lift-off they stay off until
   // 5 s after weight on wheels (or wheel spin-up above 35 kt)
-  static double wow_t = 10; static bool brk_inh = false;
   wow_t = h.wow ? wow_t + t : 0;
   if (!h.wow) brk_inh = true; else if (wow_t > 5 || S.gs > 35) brk_inh = false;
   // pedals: from the masked hardware events when msfs_sc.cpp hands them over, else read back from MSFS
@@ -355,7 +358,6 @@ static void update() {
   // anti-skid control unit: R MAIN DC bus, no hydraulic condition. Its self test (powered up, switched ON or TEST) lights both cautions for 6 s on the
   // ground, 3 s in the air with the gear down and locked; no test above 17 kt wheel speed or in the air with the gear not down.
   const bool as_pwr = S.el.v_r_main > 18 && ctl(ANTI_SKID) > 0.5, as_tst = as_pwr && ctl(ANTI_SKID) > 1.5;
-  static double as_t = 0; static bool as_p0 = false, as_t0 = false;
   if (as_t > 0) as_t -= t;
   if ((as_pwr && !as_p0) || (as_tst && !as_t0)) as_t = h.wow ? (S.gs <= 17 ? 6 : 0) : dn_lock[0] && dn_lock[1] && dn_lock[2] ? 3 : 0;
   as_p0 = as_pwr; as_t0 = as_tst;
@@ -452,6 +454,14 @@ static void update() {
   lamp(BRK_HOT_L, pwr && brake_temp[0] > 300 ? 1 : 0);
   lamp(BRK_HOT_R, pwr && brake_temp[1] > 300 ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(airframe) {
+  KEEP(nws_was, nws_on_t, nws_ctr_t);
+  KEEP(brake_temp, horn_muted, alt_rel, dn_sel_t, touched, dn_lock, up_lock, S.hy.gear, S.hy.door, S.hy.gear_locked, S.hy.gear_seq, SX.nose_lock, SX.gear_alt_ext, SX.emer_pull);
+  KEEP(as_t, as_p0, as_t0); KEEP(wow_t, brk_inh);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

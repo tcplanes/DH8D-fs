@@ -80,6 +80,7 @@ struct Settings {
                            // published as L:DH8D_FD_SINGLE_CUE (efb_core.cpp), read by gfx/dh8d_pfd.cpp
   int steep;
                            // knob), 1 installed (FLAP 35 APPROACH switchlight STD / STEEP); L:DH8D_OPT_STEEP -> cockpit model + gpws.cpp
+  int fms_apu;             // APU line on the FMS page FUEL 5/5: 0 engines only (default), 1 with the APU -> sys/avx/fms_pages2b.cpp
   int mtop;                // MTOP key on the engine control panel: 0 not fitted (default: blank plate), 1 fitted; L:DH8D_OPT_MTOP -> cockpit model + fadec.cpp
   int plate;               // registration placard on the guidance panel: 0 by registration (default), 1 label strip, 2 engraved plate
                            // (gfx/dh8d_regplate.cpp publishes L:DH8D_OPT_PLATE 1 / 2 -> cockpit model)
@@ -98,6 +99,7 @@ struct Settings {
   double cab_mus_vol = 0.5;
   int cab_always = 0;      // passenger cabin drawn also with the flight deck door closed; L:DH8D_CAB_ALWAYS (cabin.cpp)
   int ext_hal = 0;         // landing and taxi lamps: 0 LED (default), 1 halogen; L:DH8D_OPT_LDG_HAL and L:DH8D_OPT_TAXI_HAL (lampfx.cpp)
+  int pos_sec = 0;         // position lights: 0 primary (default), 1 secondary lamps; L:DH8D_OPT_POS_SEC (lights.cpp)
   int gnd_stby = 0;        
   int nws_yaw = 0;         // axis that turns the nose wheel: 0 tiller axis (default; pedals 8 deg), 1 yaw axis (70 deg); L:DH8D_OPT_NWS_YAW (airframe.cpp, fcs.cpp)
   int yoke_wear = 1;
@@ -295,6 +297,25 @@ int state_kind();
 const char *state_step();
 float state_progress();
 void states_update();
+
+// ---- saved aircraft states (efb_slots.cpp) ------------------------------------------------------------------------------
+constexpr int SLOT_N = 6, SLOT_NAME = 25;
+constexpr int LOAD_SLOT = 100;          // SET.def_state 100.. = slot 1.. when the aircraft loads
+struct SlotInfo { bool used, pos, gnd, apu, chocks, bat; int eng, gpu, pax, flaps; double fuel, ias, alt, lat, lon; char name[SLOT_NAME], apt[8]; };   // gpu: 1 DC, 2 AC, 3 both
+const SlotInfo &slot_info(int n);
+const char *slot_name(int n);
+const char *slot_text(int n);
+bool slot_can_save(const char **why);
+bool slot_save(int n, const char *name = nullptr);
+bool slot_can_load(int n, const char **why);
+bool slot_load(int n);
+void slot_rename(int n, const char *name);
+void slot_pos_set(int n, bool on);
+void slot_clear(int n);
+bool slot_running();
+int slot_run_n();
+float slot_progress();
+const char *slot_note(double *ago);
 
 // ---- ground services (efb_ground.cpp) ----------------------------------------------------------------------------------
 constexpr int N_DOOR_ROWS = 7;          // one row each on the Ground Services page; 7..10 = nose compartments, one common row

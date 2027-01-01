@@ -760,7 +760,8 @@ static void dlmsg_lsk(char s, int r, int) {
     char id[16];
     if (dto_in_text(m->text.c(), id, sizeof id)) {
       if (const int k = dto_find(id)) { lnav_dto(IT(k).uid, 0); goto_page("NAV"); return; }
-      Wpt w; double la = POS.lat, lo = POS.lon;
+      Wpt w; double la = POS.lat, lo = POS.lon; const char *e = nullptr;
+      if (sim_search(id, "", &e)) { flash(e); return; }
       if (find_wpt(id, &la, &lo, nullptr, &w)) { lnav_dto_new(w, 0); goto_page("NAV"); } else flash("NOT IN DATA BASE");
     }
   } else if (r == 5) goto_page("DLLOG");

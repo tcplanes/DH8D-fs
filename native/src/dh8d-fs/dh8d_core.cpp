@@ -109,6 +109,7 @@ void kev2(const char *ev, double a, double b) { char c[160]; std::snprintf(c, si
 void kev_once(const char *ev, double v, double &last) { if (v != last) { kev(ev, v); last = v; } }
 double dt() { return g_dt; }
 double now() { return g_now; }
+void clock_ahead(double t) { dh8::run_time_ahead(t); if (t > g_now) g_now = t; }
 int lv(const char *name) { return dh8::lvar_id(name); }
 static unsigned char g_fbit[8192];
 static struct { int id; double v; } g_force[96]; static int g_force_n = 0;
@@ -229,6 +230,7 @@ static void hold_update() {
     dh8::log("dh8d: spawn hold - PL%d stepped to %.3f in one frame (not a module write), put back to DISC", i + 1, raw);
   }
 }
+void spawn_done(const char *why) { hold_end(why); if (g_air_stage) g_air_stage = 9; }   // a saved state is loaded: nothing of the start sequence goes on
 static void ready_start() {
   static bool done = false;
   if (done || g_now < 2.0) return;

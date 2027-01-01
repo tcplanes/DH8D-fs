@@ -20,6 +20,7 @@
 //    FADV_*) are left to warn.cpp (0 / 1, ADVSY test included); this pass never writes them. Controls sharing one lamp
 //    L:var (A/P DISENG on both glareshields, the two ROLL SPLR faces) get the brightest value of the group.
 #include "cb.h"
+#include "keep.h"
 #include "warn.h"
 #include "sys.h"
 #include "ahrs.h"
@@ -307,6 +308,12 @@ static void update() {
   }
   lvs(lv_cmps, S.el.v_l_ess > 18 && !cb_off(CB_STBY_CMPS) ? bright : 0);   // card light of the standby compass: own breaker, dimmed with the caution lights
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cwp) {
+  KEEP(prev, mw_latched, mc_latched, was_pwr, mw_real, mc_real, WS.raw, WS.on, WS.flash, WS.bell_silenced);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

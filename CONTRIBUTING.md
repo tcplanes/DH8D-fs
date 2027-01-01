@@ -6,7 +6,7 @@ Thank you for helping with DH8D-fs. Bug reports, corrections and code changes ar
 
 Open an issue, one problem per issue, and write:
 
-- the version of the aircraft (for example RC-12.1) and the simulator (MSFS 2024 or MSFS 2020)
+- the version of the aircraft (for example RC-12.3) and the simulator (MSFS 2024 or MSFS 2020)
 - what you did, what happened and what you expected
 - the phase of flight and the settings that matter (flaps, power, autopilot modes, options on the tablet)
 - a screenshot, if it is something you can see

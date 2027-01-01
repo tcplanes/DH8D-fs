@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include "efb.h"
+#include "../keep.h"
 #include "../perf_law.h"
 #include "../eng_law.h"
 #include "../../sys/avx/avx.h"
@@ -514,6 +515,13 @@ void perf_publish() {
   lset("DH8D_PERF_VREF", l ? SENT.vref : 0); lset("DH8D_PERF_VAPP", l ? SENT.vapp : 0); lset("DH8D_PERF_VGA", l ? SENT.vga : 0);
   lset("DH8D_PERF_LDG_FLAP", l ? SENT_IN.ldg_flap : 0); lset("DH8D_PERF_LDG_SET", l ? 1 : 0);
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(perf) {
+  k.block("in", &PIN, sizeof PIN); k.block("sent", &SENT, sizeof SENT); k.block("sent_in", &SENT_IN, sizeof SENT_IN); k.block("runways", PRW, sizeof PRW);
+  KEEP(PERF_TO_SENT, PERF_LDG_SENT, BUG_KIND, BUG_SENT);
+}
+// ---- end of state slots
 
 }  // namespace efb
 }  // namespace dh8d

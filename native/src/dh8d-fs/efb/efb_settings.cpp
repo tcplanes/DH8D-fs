@@ -644,6 +644,11 @@ static float cust_avio(float x, float y, float w) {
                "the engine controls still give MTOP by themselves on an uptrim. The panel changes at once and the choice is kept between "
                "aircraft loads.",
                O_STP, 2, SET.mtop, +[](int v) { SET.mtop = v ? 1 : 0; set_save(); });
+  static const Opt O_APU[2] = {{0, "Off", false}, {1, "On", false}};
+  y = row_list(x, y, w, "APU on the FMS fuel page", "Fuel flow and fuel used of the APU on FUEL 5/5.",
+               "On: the APU has a line of its own below the engines, and TOTAL counts it. Off: FUEL 5/5 shows the two engines and their total. "
+               "Changes at once on both FMS and is kept between aircraft loads.",
+               O_APU, 2, SET.fms_apu, +[](int v) { SET.fms_apu = v ? 1 : 0; set_save(); });
   y = group(x, y, "Captain / FO sync");
   y = row_list(x, y, w, "Altimeters sync", "The pressure set on one altimeter is copied to the others.",
                "Handy when flying alone: set the pressure on the selected pilot's altimeter only (the other BARO knob follows, STD included). "
@@ -894,6 +899,11 @@ static float cust_ext(float x, float y, float w) {
                "LED: cool white, on and off at once. Halogen: warm white bulbs behind a clear lens; they take a moment to come up, glow orange as "
                "they go out and are a little less bright. The change is visible at once and the choice is kept between aircraft loads.",
                O_LMP, 2, SET.ext_hal, +[](int v) { SET.ext_hal = v ? 1 : 0; set_save(); });
+  static const Opt O_POS[2] = {{0, "Primary", false}, {1, "Secondary", false}};
+  y = row_list(x, y, w, "Position lights", "IRL this switch is in the aft equipment bay which is not yet modelled.",
+               "Selects the lamps in the wing tips and at the tail. Both lamps of each pair come on with the POSN switch; after about one second only "
+               "the selected one stays on. The change is visible at once and the choice is kept between aircraft loads.",
+               O_POS, 2, SET.pos_sec, +[](int v) { SET.pos_sec = v ? 1 : 0; set_save(); });
   return y;
 }
 static float cust_plac(float x, float y, float w) {
@@ -1012,7 +1022,8 @@ static int g_armed = -1;
 static double g_armed_t = 0;
 static void set_load_state(int v) {
   SET.def_state = v; save_settings();
-  if (v < 0) toast(T_INFO, "When the aircraft loads: nothing is applied (the simulator / saved state decides).");
+  if (v >= LOAD_SLOT) toast(T_INFO, slot_info(v - LOAD_SLOT).pos ? "%s is loaded at the next aircraft load and moves the aircraft to its saved position." : "%s is loaded at the next aircraft load.", slot_name(v - LOAD_SLOT));
+  else if (v < 0) toast(T_INFO, "When the aircraft loads: nothing is applied (the simulator / saved state decides).");
   else toast(T_INFO, "%s will be applied at the next aircraft load. To set the aircraft up now, use Apply now.", kStateName[v]);
 }
 static void info_row(float x, float y, float w, const char *label, const char *value, Col col) {
@@ -1053,6 +1064,70 @@ static float state_card(float x, float y, float cw, int kind, float h_min, bool 
   }
   return h;
 }
+// a saved state: name, what it holds, position option, Load / Save / Default / Rename / Clear
+static char g_nm[SLOT_NAME] = ""; static int g_nm_slot = -1;
+static bool twice(int id) {              // the second tap within 4 s does it
+  if (g_armed == id && now() - g_armed_t < 4) { g_armed = -1; return true; }
+  g_armed = id; g_armed_t = now();
+  return false;
+}
+static float slot_card(float x, float y, float cw, int n) {
+  const SP &c = sp();
+  const SlotInfo &s = slot_info(n);
+  char tag[48];
+  const bool busy = state_busy(), is_def = s.used && SET.def_state == LOAD_SLOT + n;
+  const Col tint = withA(c.accent, SET.dark ? 0.22f : 0.10f), amber = c.amber;
+  const char *why = nullptr;
+  if (!s.used) {
+    card_t(x, y, cw, 76, nullptr);
+    circle(x + 38, y + 38, 20, c.accent, false, 2);
+    T(x + 38, y + 38, fmt("%d", n + 1), 20, true, C, c.accent);
+    T(x + 70, y + 38, "Empty", 20, false, L, c.text3);
+    const bool ok = slot_can_save(&why);
+    std::snprintf(tag, sizeof tag, "slot:%d:save", n + 1);
+    if (tbtn(x + cw - 238, y + 16, 220, 44, "Save this state", tag, true, !ok)) slot_save(n);
+    if (!ok && hit(x + cw - 238, y + 16, 220, 44, tag)) toast(T_INFO, "Not saved: %s", why ? why : "not possible now");
+    return 76;
+  }
+  Lines LL; wrap(slot_text(n), 17, false, cw - 36, LL);
+  const float h = 74 + LL.n * 23.f + 116;
+  card_t(x, y, cw, h, nullptr, is_def ? &tint : nullptr);
+  circle(x + 38, y + 38, 20, c.accent);
+  T(x + 38, y + 38, fmt("%d", n + 1), 20, true, C, c.on_acc);
+  T(x + 70, y + 38, fit(slot_name(n), 22, true, cw - 90), 22, true, L, c.text);
+  for (int k = 0; k < LL.n; k++) T(x + 18, y + 70 + k * 23, LL.s[k], 17, false, L, c.text2);
+  float yy = y + 64 + LL.n * 23;
+  std::snprintf(tag, sizeof tag, "slot:%d:position", n + 1);
+  T(x + 18, yy + 20, fit(s.pos ? "Position: loading moves the aircraft to where it was saved" : s.gnd ? "Position off: loading leaves the aircraft where it stands" : "Position off: loads in flight only, place and speed stay as they are", 17, s.pos, cw - 120), 17, s.pos, L, c.text);
+  if (tgl(x + cw - 80, yy + 8, s.pos, tag)) slot_pos_set(n, !s.pos);
+  yy += 52;
+  const bool can = slot_can_load(n, &why);
+  const float bw = (cw - 36 - 4 * 10) / 5;
+  float bx = x + 18;
+  auto arm = [&](int id) { return g_armed == id && now() - g_armed_t < 4; };
+  const int a_load = 200 + n, a_save = 300 + n, a_clear = 400 + n;
+  std::snprintf(tag, sizeof tag, "slot:%d:load", n + 1);
+  if (tbtn(bx, yy, bw, 44, arm(a_load) ? "Confirm" : "Load now", tag, !arm(a_load), !can, 18, arm(a_load) ? &amber : nullptr) && twice(a_load)) slot_load(n);
+  if (!can && hit(bx, yy, bw, 44, tag)) toast(T_INFO, "%s: %s", slot_name(n), why ? why : "not possible now");
+  bx += bw + 10;
+  const char *wsave = nullptr; const bool cs = slot_can_save(&wsave);
+  std::snprintf(tag, sizeof tag, "slot:%d:save", n + 1);
+  if (tbtn(bx, yy, bw, 44, arm(a_save) ? "Overwrite?" : "Save again", tag, false, !cs, 18, arm(a_save) ? &amber : nullptr) && twice(a_save)) slot_save(n);
+  if (!cs && hit(bx, yy, bw, 44, tag)) toast(T_INFO, "Not saved: %s", wsave ? wsave : "not possible now");
+  bx += bw + 10;
+  std::snprintf(tag, sizeof tag, "slot:%d:default", n + 1);
+  if (tbtn(bx, yy, bw, 44, is_def ? "Default" : "Set as default", tag, false, false, 18, nullptr, is_def ? &c.accent : nullptr)) set_load_state(is_def ? -1 : LOAD_SLOT + n);
+  bx += bw + 10;
+  std::snprintf(tag, sizeof tag, "slot:%d:rename", n + 1);
+  if (tbtn(bx, yy, bw, 44, "Rename", tag, false, busy)) {
+    std::snprintf(g_nm, sizeof g_nm, "%s", s.name); for (char *p = g_nm; *p; p++) if (*p == ' ') *p = '_'; else if (*p >= 'A' && *p <= 'Z') *p = (char)(*p + 32);
+    g_nm_slot = n; keyboard_open(g_nm, SLOT_NAME, "Name of the saved state (_ = space)");
+  }
+  bx += bw + 10;
+  std::snprintf(tag, sizeof tag, "slot:%d:clear", n + 1);
+  if (tbtn(bx, yy, bw, 44, arm(a_clear) ? "Delete?" : "Clear", tag, false, busy, 18, arm(a_clear) ? &amber : nullptr) && twice(a_clear)) slot_clear(n);
+  return h;
+}
 bool panel_restore_on();
 void panel_restore_set(bool on);
 bool panel_save_now();
@@ -1081,7 +1156,16 @@ void draw_state_tab() {
   const bool bats = lget("DH8D_BATT_MASTER") > 0.5;
   info_row(rx, ry, rw, "Batteries", bats ? "on" : "off", bats ? c.green : c.text); ry += 34;
   info_row(rx, ry, rw, "Position", !gnd ? "airborne" : stp ? "on the ground, stopped" : "moving", (gnd && stp) ? c.text : c.amber); ry += 34;
-  if (job) {
+  if (g_nm_slot >= 0 && !keyboard_active()) {            // the keyboard was closed: OK leaves the new name here
+    char was[SLOT_NAME]; std::snprintf(was, sizeof was, "%s", slot_info(g_nm_slot).name); for (char *p = was; *p; p++) if (*p == ' ') *p = '_'; else if (*p >= 'A' && *p <= 'Z') *p = (char)(*p + 32);
+    if (std::strcmp(was, g_nm)) slot_rename(g_nm_slot, g_nm);
+    g_nm_slot = -1;
+  }
+  if (job && slot_running()) {
+    rect(rx, ry + 4, rw, 1, c.line2);
+    T(rx, ry + 26, fit(fmt("Loading: %s", slot_name(slot_run_n())), 18, true, rw), 18, true, L, c.accent);
+    rrect(rx, ry + 48, rw, 10, 5, c.track); rrect(rx, ry + 48, fmaxf(10, rw * slot_progress()), 10, 5, c.accent);
+  } else if (job) {
     const int kind = state_kind();
     rect(rx, ry + 4, rw, 1, c.line2);
     T(rx, ry + 26, fit(fmt("In progress: %s  \xC2\xB7  %s", kStateName[kind < 0 ? 0 : kind], state_step()), 18, true, rw - 150), 18, true, L, c.accent);
@@ -1094,7 +1178,7 @@ void draw_state_tab() {
   y += hs + 16;
   if (!(gnd && stp)) {
     rrect(20, y, cw, 50, 6, c.warn_bg); shell_glyph(G_WARN, 32, y + 11, 28, c.amber);
-    T(72, y + 25, fit("On the ground and stopped only", 18, false, cw - 70), 18, false, L, c.text);
+    T(72, y + 25, fit("These states: on the ground and stopped only", 18, false, cw - 70), 18, false, L, c.text);
     y += 66;
   }
   {
@@ -1105,24 +1189,38 @@ void draw_state_tab() {
     y += hmax + 16;
     y += state_card(20, y, cw, ST_TAKEOFF, 0, false) + 16;
   }
+  {
+    Lines sn; wrap("Save the aircraft as it is now and go back to it later: switches, knobs and levers, systems, displays, FMS, load and balance, fuel, engines and their rating. "
+                   "With Position on, loading also moves the aircraft to where it was saved, for example to an approach.", 16, false, cw - 36, sn);
+    const float hn = 50 + sn.n * 21.f + 14;
+    card_t(20, y, cw, hn, "My states");
+    for (int n = 0; n < sn.n; n++) T(38, y + 56 + n * 21, sn.s[n], 16, false, L, c.text3);
+    y += hn + 12;
+    for (int n = 0; n < SLOT_N; n++) y += slot_card(20, y, cw, n) + 12;
+    y += 8;
+  }
   Lines note, note2;
   wrap("The chosen state is applied every time the aircraft loads, instead of the simulator's start state (about 4 s after loading). "
-       "On the ground and stopped only. Running engines are shut down for Cold & dark and Turnaround. A start on the runway stays ready for takeoff.", 16, false, cw - 36, note);
+       "On the ground and stopped only. Running engines are shut down for Cold & dark and Turnaround. A start on the runway stays ready for takeoff. "
+       "One of your own states with Position on moves the aircraft to where it was saved, whatever start was chosen.", 16, false, cw - 36, note);
   wrap("Choosing it here changes nothing now. To set the aircraft up now, use Apply now on a state above.", 16, false, cw - 36, note2);
-  const float hd = 50 + 4 * 48 + 10 + (note.n + note2.n) * 21.f + 20;
+  int kvs[4 + SLOT_N], n_kv = 0;
+  for (int n = 0; n < 4; n++) kvs[n_kv++] = n - 1;
+  for (int n = 0; n < SLOT_N; n++) if (slot_info(n).used) kvs[n_kv++] = LOAD_SLOT + n;
+  const float hd = 50 + n_kv * 48 + 10 + (note.n + note2.n) * 21.f + 20;
   card_t(20, y, cw, hd, "When the aircraft loads");
   T(20 + cw - 18, y + 26, "applies at the next aircraft load", 16, true, R, c.accent);
-  for (int n = 0; n < 4; n++) {
-    const int kv = n - 1;
+  for (int n = 0; n < n_kv; n++) {
+    const int kv = kvs[n];
     const float yy = y + 46 + n * 48;
     const bool on = SET.def_state == kv;
     circle(50, yy + 20, 11, on ? c.accent : c.text, false, 2); if (on) circle(50, yy + 20, 6, c.accent);
-    const char *lab = kv < 0 ? "None (simulator / saved state decides)" : kStateName[kv];
+    const char *lab = kv < 0 ? "None (simulator / saved state decides)" : kv >= LOAD_SLOT ? fmt("%d  %s%s", kv - LOAD_SLOT + 1, slot_name(kv - LOAD_SLOT), slot_info(kv - LOAD_SLOT).pos ? "  (with position)" : "") : kStateName[kv];
     T(74, yy + 20, fit(lab, 20, on, cw - 100), 20, on, L, c.text);
-    char t[64]; std::snprintf(t, sizeof t, "load:%s", kv < 0 ? "None" : kStateName[kv]);
+    char t[64]; if (kv >= LOAD_SLOT) std::snprintf(t, sizeof t, "load:slot%d", kv - LOAD_SLOT + 1); else std::snprintf(t, sizeof t, "load:%s", kv < 0 ? "None" : kStateName[kv]);
     if (hit(30, yy, cw - 20, 44, t) && !on) set_load_state(kv);
   }
-  float ty = y + 46 + 4 * 48 + 8;
+  float ty = y + 46 + n_kv * 48 + 8;
   for (int n = 0; n < note.n; n++) { T(38, ty + 10, note.s[n], 16, false, L, c.text3); ty += 21; }
   for (int n = 0; n < note2.n; n++) { T(38, ty + 10, note2.s[n], 16, true, L, c.text2); ty += 21; }
   y += hd + 20;

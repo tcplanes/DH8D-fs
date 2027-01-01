@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdio>
 #include "efb.h"
+#include "../keep.h"
 #include "../ahrs.h"
 #include "../sys.h"
 #include "../rec.h"
@@ -180,6 +181,7 @@ void ground_update() {
   refuel_notes();
   if (!S.on_ground) g_chocks = false;
   if ((gpu_conn(0) || gpu_conn(1)) && S.on_ground && S.gs > 3) { gpu_clear(); toast(T_WARN, "Ground power cable pulled - aircraft moved"); }
+  if (GAIR.conn && S.on_ground && S.gs > 3) { GAIR.conn = false; lset("DH8D_GND_AIR", 0); toast(T_WARN, "Air unit hose pulled - aircraft moved"); }
   lset("DH8D_GND_CHOCKS", g_chocks ? 1 : 0);
   chocks_update();
   tug_update();
@@ -197,6 +199,13 @@ void ground_update() {
     toast(T_OK, "Refuelling complete: %s", wfmt(l + r));
   }
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(ground) {
+  KEEP(FUEL_TGT);
+  if (k.gnd) { KEEP(g_chocks); if (!k.save) { g_refuel = false; g_panel_open = false; g_panel_close_at = -1; } }
+}
+// ---- end of state slots
 
 }  // namespace efb
 }  // namespace dh8d

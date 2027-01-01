@@ -11,6 +11,7 @@
 // Voice: one clip at a time in message priority order; L:DH8D_AUR_VOICE = clip id, L:DH8D_AUR_VOICE_SEQ += 1 per start. The stick shaker keeps the
 // EGPWS voices quiet, its lights stay.
 #include "dh8d.h"
+#include "keep.h"
 #include "pwr.h"
 #include "sys.h"   // lamp2 (FLAP 35 APPROACH lower legend STEEP)
 #include "sound_vo.gen.h"
@@ -22,6 +23,8 @@
 #include <utility>
 
 namespace dh8d {
+// remembered between frames and stored with a state (end of the file)
+static double steep_btn = 0; static double steep_btn_t = -1; static bool steep_sel = false; static bool steep_was35 = false;
 
 static AV a_gear{"GEAR HANDLE POSITION", "bool", 0}, a_flaps{"FLAPS HANDLE INDEX", "number", 0};
 static AV a_hasgs{"NAV HAS GLIDE SLOPE", "bool", 1}, a_gsi{"NAV GSI", "number", 1};
@@ -71,7 +74,7 @@ void aural(int id, double hold) { if (id > 0 && id < AU_COUNT) pend[id] = std::f
 static void arbiter() {
   const double tn = now();
   { static int w1 = -1, w2 = -1; if (w1 < 0) { w1 = lv("DH8D_FAIL_WTG1"); w2 = lv("DH8D_FAIL_WTG2"); }
-    if (lvg(w1) > 0.5 && lvg(w2) > 0.5) {
+    if ((lvg(w1) > 0.5 && lvg(w2) > 0.5) || state_loading()) {
       for (int i = 0; i < AU_COUNT; i++) pend[i] = 0;
       if (cur) { cur = 0; lvs(lv_voice, 0); }
       W2.voice = 0; return;
@@ -101,6 +104,14 @@ static Near apt;
 static double dist_nm(double la1, double lo1, double la2, double lo2) {   // flat earth, fine inside ~60 NM
   const double dn = (la2 - la1) * 60, de = std::remainder(lo2 - lo1, 360.0) * 60 * std::cos(0.5 * (la1 + la2) * D2R);
   return std::sqrt(dn * dn + de * de);
+}
+const char *near_airport(double *nm) {      // the closest airport of the last search; one with a four-letter code within 3 NM of it comes before a private strip
+  int b = -1, w = -1;
+  auto icao = [](const char *s) { int n = 0; for (; s[n]; n++) if (s[n] < 'A' || s[n] > 'Z') return false; return n == 4; };
+  for (int c = 0; c < n_ca; c++) { if (b < 0 || CA[c].d < CA[b].d) b = c; if (icao(CA[c].id) && (w < 0 || CA[c].d < CA[w].d)) w = c; }
+  if (w >= 0 && CA[w].d < CA[b].d + 3) b = w;
+  if (nm) *nm = b < 0 ? 1e9 : CA[b].d;
+  return b < 0 ? "" : CA[b].id;
 }
 static double bias_of(int kind) { return kind == RK_RWY ? 0.5 : kind == RK_DEP ? 1.0 : 0.75; }
 // runway segments in NM east / north of an origin; distance of a point from the runway, field elevation at that place
@@ -412,7 +423,7 @@ static void update() {
   // FLAP 35 APPROACH switchlight (left of the GPWS LANDING FLAP knob, an aircraft option: L:DH8D_OPT_STEEP; not installed = plain plate, both lamps out):
   // alternate action, same latch rules as above. Upper legend STD, lower legend STEEP (DH8D_LT2_). Steep approach mode needs the LANDING FLAP selector at
   // 35 and ends with the second push, when the flap lever leaves 35 again or with the selector. The selection is published (L:DH8D_STEEP_APPR).
-  { static double prev_st = 0, t_st = -1; static bool steep = false, was35 = false; static int l_st = -2, l_opt = -2;
+  { double &prev_st = steep_btn; double &t_st = steep_btn_t; bool &steep = steep_sel; bool &was35 = steep_was35; static int l_st = -2, l_opt = -2;
     if (l_st == -2) { l_st = lv("DH8D_STEEP_APPR"); l_opt = lv("DH8D_OPT_STEEP"); }
     const bool opt = lvg(l_opt) > 0.5;
     const double sv = ctl(FLAP35_APPR);
@@ -717,6 +728,14 @@ static void update() {
   lvs(lv_tad, dc ? TA.level : 0); lvs(lv_tad_av, tad_av ? 1 : 0); lvs(lv_tcf, tcf);
   arbiter();
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(gpws) {
+  KEEP(steep_btn, steep_sel, steep_was35); KEEP_T(steep_btn_t);
+  KEEP(steep_on, fovr_quiet, W2.terr_inhibit, W2.flap_ovrd, W2.ldg_flap, W2.below_gs_cancel, gs_cancel);
+  if (k.here()) KEEP(to_phase, to_ga, ra_f, ra_peak, t_high, was_low, t_climb, t_m2, t_air, t_gnd, alt_ref, co_armed, m2_latch, m2_alt, m2_t, dep_have, dep_roll);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "sys.h"
 #include "sound_mech.gen.h"
 #include <cmath>
@@ -25,7 +26,7 @@ static const Def D[N] = {
   {"FLOOR", nullptr, 1.2, 0.12, mech::Z_P, PU, PU}, {"TRAY", nullptr, 1.2, 0, mech::Z_P, NO, PU},
   {"HARN1", "", 0.6, 0, mech::Z_LC, NO, NO}, {"HARN2", "", 0.6, 0, mech::Z_RC, NO, NO}, {"HARN3", "", 0.6, 0, mech::Z_RC, NO, NO}};
 static const double kDrop = 0.035, kClear = 48;          // hatch at VENT; visor position that leaves the lid of the vest stowage free
-static int cmd[N], pos[N], id_door = -1, id_door_pos = -1, id_depress = -1, id_line[3], id_btn[3], id_vis[2][2];
+static int cmd[N], pos[N] = {-1}, id_door = -1, id_door_pos = -1, id_depress = -1, id_line[3], id_btn[3], id_vis[2][2];
 static double P[N], t_run = 0, vis_t[2] = {0, 0};
 static bool vent = false;
 
@@ -83,6 +84,13 @@ static void update() {
   }
   if (!S.on_ground) SX.cab_leak_ext += P[HATCH] > kDrop + 0.005 ? 0.9 : P[HDL] > 0.5 ? 0.3 : 0;               // taken off with the hatch not locked
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(open_parts) {
+  KEEP(P);
+  if (!k.save && pos[0] >= 0) for (int i = 0; i < N; i++) lvs(pos[i], P[i]);              // written otherwise only while something moves
+}
+// ---- end of state slots
 
 }  // namespace openparts
 }  // namespace dh8d

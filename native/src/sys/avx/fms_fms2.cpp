@@ -108,7 +108,7 @@ static void fms_copy(int a, int b, int parts) {
   if (parts & P_FPL) d.fpl = s.fpl;
   if (parts & P_LN) d.ln = s.ln;
   if (parts & P_VN) d.vn = s.vn;
-  if (parts & P_FUELD) d.fueld = s.fueld;
+  if (parts & P_FUELD) { d.fueld = s.fueld; d.perf.fob_off = s.perf.fob_off; }
   if (parts & P_TCOMP) d.x->tcomp = s.x->tcomp;
   if (parts & P_POSBIAS) { d.x->bias_dlat = s.x->bias_dlat; d.x->bias_dlon = s.x->bias_dlon; d.x->bias_t = s.x->bias_t; }
   if (parts & P_FPL) d.fpl.ver = (oldver > s.fpl.ver ? oldver : s.fpl.ver) + 1;   // MFD / caches see a new plan

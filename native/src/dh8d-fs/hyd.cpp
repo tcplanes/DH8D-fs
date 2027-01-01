@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "keep.h"
 #include "cb.h"
 #include <cstdio>
 
@@ -8,6 +9,7 @@ static AV a_flaps{"FLAPS HANDLE INDEX", "number", 0};
 static int lv_leak[3] = {-1, -1, -1}, lv_snd_spu = -1, lv_snd_ptu = -1, lv_acc = -1, lv_edpf[2] = {-1, -1}, lv_ptuf = -1;
 static int lv_h3f = -1, lv_spuhot = -1, lv_hot[2] = {-1, -1}, lv_pstby = -1;
 static double last_park = -1, leak_loss[3], edp_p[2], p_stby, spu_heat;
+static bool ptu_lat = false, ptu_f0 = false; static int ptu_seq = -1; static double ptu_seq_t = -100;
 static double acc3 = 3000, dcmp_t = 0, ptu_cmd_t = 0, ptu_out = 0;   // #3 accumulator (psi), DC motor pump run time, PTU command time
 static bool dcmp = false, fsov_hot[2];
 static int lv_acc3 = -1, lv_dcmp = -1, lv_ptu_auto = -1, lv_spu_auto = -1;
@@ -72,7 +74,6 @@ static void update() {
   // FAIL locks the unit out: no normal pressure 5 s after it was commanded. It stays so until its breaker HYD PWR XFER has been out and in (or its
   // bus was dead), a repair or the "Clear" of the tablet; the check then starts again. PTU_LATCH = false: FAIL goes out as soon as there is pressure.
   static const bool PTU_LATCH = true;
-  static bool ptu_lat = false, ptu_f0 = false; static int ptu_seq = -1; static double ptu_seq_t = -100;
   if (ptu_seq != state_load_seq()) { ptu_seq = state_load_seq(); ptu_seq_t = now(); ptu_lat = false; ptu_cmd_t = 0; }
   if (!cbp(CB_HYD_PWR_XFER) || repaired() || SX.lock_clr[3] || (ptu_f0 && !ptu_fail)) { ptu_lat = false; ptu_cmd_t = 0; }
   ptu_f0 = ptu_fail;
@@ -208,6 +209,14 @@ static void update() {
   lvs(lv_snd_spu, h.stby ? 1 : 0);
   lvs(lv_snd_ptu, h.ptu && (h.p[1] < 2650 || dem_f[1] > 0.05) ? 1 : 0);   // audible while it delivers flow
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(hyd) {
+  Hyd &h = S.hy;
+  KEEP(h.p, h.qty, h.ptu, h.stby, h.iso, h.park_acc, h.edp, h.stby_auto, h.temp, h.brk_p, h.emer_brk_p);
+  KEEP(last_park, leak_loss, edp_p, p_stby, spu_heat, acc3, dcmp_t, ptu_cmd_t, ptu_out, ptu_lat, ptu_f0, dcmp, fsov_hot, gear_last, door_last, flap_last, splr_last, dem_f, ptu_run, trap3, elev_ref);
+}
+// ---- end of state slots
 
 }  // namespace dh8d
 

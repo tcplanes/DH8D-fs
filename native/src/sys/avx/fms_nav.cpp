@@ -66,6 +66,7 @@ int lookup_ident(const char *id_in, const double *rlat, const double *rlon, cons
   if (navdb::idx_ready()) {
     static const navdb::Rec *recs[64];
     int m = navdb::lookup(id, recs, 64);
+    if (m == 0 && k >= 2 && k <= 5) navdb::want_fix(id, "");   // in no list: the simulator is asked for it (once)
     for (int i = 0; i < m && n < max; i++) {
       if (region && region[0] && std::strcmp(recs[i]->region, region) != 0) continue;
       rec_to_wpt(recs[i], id, &out[n++]);
@@ -191,6 +192,10 @@ int airway_path(const char *name, const Wpt &a, const char *b, Wpt *out, int max
         static int keys[512]; int nk = 0;
         int k = goal;
         while (k >= 0 && k != st && nk < 512) { keys[nk++] = k; k = nodes[k].prev; }
+        // a fix whose place has not arrived yet: all of them are asked for, the entry is finished when they are there
+        bool wait = false;
+        for (int i = nk - 1; i >= 0; i--) if (!navdb::has_place(nodes[keys[i]].id, nodes[keys[i]].reg) && !navdb::has_place(nodes[keys[i]].id, "")) wait = sim_search(nodes[keys[i]].id, nodes[keys[i]].reg, err) || wait;
+        if (wait) return -1;
         int n = 0; double plat = a.lat, plon = a.lon;
         for (int i = nk - 1; i >= 0; i--) {
           Wpt w;

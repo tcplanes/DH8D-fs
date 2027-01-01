@@ -183,6 +183,7 @@ bool make_wpt_from_entry(const char *src, const Wpt *ref, Wpt *out, Wpt *cands, 
     Wpt a, b;
     bool fa = find_wpt(parts[0], &rlat, &rlon, nullptr, &a), fb = find_wpt(parts[2], &rlat, &rlon, nullptr, &b);
     double b1 = tonum(parts[1]), b2 = tonum(parts[3]);
+    if (sim_search(parts[0], "", err) || sim_search(parts[2], "", err)) return false;
     if (!fa || !fb) { *err = "NOT IN DATA BASE"; return false; }
     if (isnil(b1) || isnil(b2)) { *err = "INVALID ENTRY"; return false; }
     double ilat, ilon;
@@ -193,6 +194,7 @@ bool make_wpt_from_entry(const char *src, const Wpt *ref, Wpt *out, Wpt *cands, 
     Wpt a;
     bool fa = find_wpt(parts[0], &rlat, &rlon, nullptr, &a);
     double brg = tonum(parts[1]), d = tonum(parts[2]);
+    if (sim_search(parts[0], "", err)) return false;
     if (!fa) { *err = "NOT IN DATA BASE"; return false; }
     if (isnil(brg) || isnil(d) || d <= 0 || d > 999) { *err = "INVALID ENTRY"; return false; }
     *out = Wpt();
@@ -231,6 +233,7 @@ bool make_wpt_from_entry(const char *src, const Wpt *ref, Wpt *out, Wpt *cands, 
   }
   if (std::strlen(s) > 7) { *err = "INVALID ENTRY"; return false; }
   static Wpt list[32]; int nl = 0;
+  if (sim_search(s, "", err)) return false;
   if (!find_wpt(s, &rlat, &rlon, nullptr, out, list, &nl, 32)) { *err = "NOT IN DATA BASE"; return false; }
   if (nl > 1 && cands && ncands) { for (int i = 0; i < nl && i < 32; i++) cands[i] = list[i]; *ncands = nl; }
   return true;
@@ -280,7 +283,7 @@ int insert_airway(int pos, const char *awy, const char *exit_id, const char **er
   for (int k = pos - 1; k >= 1; k--) if (IT(k).t == IT_WPT) { prev = &IT(k).w; break; }
   if (!prev) { *err = "NO ENTRY WAYPOINT"; return -1; }
   navdb::want_airway(awy, prev->id.c(), prev->region.c());   // simulator nav data: fetch the airway (no-op otherwise)
-  if (!navdb::awy_ready()) { *err = "AIRWAYS LOADING"; return -1; }
+  if (!navdb::awy_ready()) { *err = "AIRWAYS LOADING"; sim_search_airway(err); return -1; }
   static Wpt list[256];
   Wpt pv = *prev;
   int n = airway_path(awy, pv, exit_id, list, 256, err);
@@ -418,7 +421,13 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
     const bool has_start = has_prev;
     auto is = [&](const char *x) { return !std::strcmp(pt, x); };
     if (is("IF") || is("TF") || is("CF") || is("DF") || is("AF") || is("RF") || is("HA") || is("HF") || is("HM") || is("PI")) {
-      if (!hf) continue;
+      if (!hf) {   
+        if (l->fix[0]) {
+          dlog(0, "%s %s: fix %s without a place, gap inserted", ctx.kind, ctx.name, l->fix);
+          if (!(n && items[n - 1].t == IT_DISC)) add(item_disc("*GAP*"));
+        }
+        continue;
+      }
       Item *lw = last_wpt();
       Item *it;
       if (lw && lw->w.id == fixw.id && !is("RF") && !is("AF")) {
@@ -496,7 +505,7 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
         if (!has_start) prev_crs = NAN;
         else if (is("CF") && has(l->crs)) prev_crs = norm360(l->crs + magvar_at(start.lat, start.lon));
         else prev_crs = gc_brg(start.lat, start.lon, fixw.lat, fixw.lon);
-      }
+      } else prev_crs = NAN;   // after an arc or a hold the old course no longer applies
       if (has(l->alt1)) prev_alt = l->alt1;
     } else if (is("FA") || is("FC") || is("FD") || is("FM")) {
       if (hf) { Item *lw = last_wpt(); if (!(lw && lw->w.id == fixw.id)) { Item ni = item_wpt(fixw); ni.leg = "IF"; add(ni); } }
@@ -570,10 +579,10 @@ double appr_vpa() {
 
 bool appr_navaid(int *f10k, const char **ident) {
   if (FPL.arr.app.empty() || !FPL.has_dest) return false;
-  static int c_ver[3] = {-1, -1, -1}, c_f[3]; static char c_app[3][24], c_id[3][8];
+  static int c_ver[3] = {-1, -1, -1}, c_late[3], c_f[3]; static char c_app[3][24], c_id[3][8];
   const int f = FMS_ID == 2 ? 2 : 1;
-  if (c_ver[f] != FPL.ver || std::strcmp(c_app[f], FPL.arr.app.c())) {
-    c_ver[f] = FPL.ver; std::snprintf(c_app[f], sizeof c_app[f], "%s", FPL.arr.app.c()); c_f[f] = 0; c_id[f][0] = 0;
+  if (c_ver[f] != FPL.ver || (!c_f[f] && c_late[f] != navdb::late_version()) || std::strcmp(c_app[f], FPL.arr.app.c())) {   // the station may arrive later
+    c_ver[f] = FPL.ver; c_late[f] = navdb::late_version(); std::snprintf(c_app[f], sizeof c_app[f], "%s", FPL.arr.app.c()); c_f[f] = 0; c_id[f][0] = 0;
     static const navdb::CifpLeg *vl[400];
     char icao[8]; std::snprintf(icao, 8, "%s", FPL.dest.id.c());
     const int nl = proc_legs(icao, navdb::CIFP_APPCH, FPL.arr.app.c(), nullptr, nullptr, vl, 400);
@@ -702,7 +711,7 @@ bool load_arrival(const char *star, const char *strans, const char *app, const c
   if (nins > 0 && prevw && s_ins[0].t == IT_WPT && s_ins[0].w.id == prevw->id) {
     int k = di - 1;
     while (k > 0 && IT(k).t != IT_WPT) k--;
-    if (k > 0 && !(IT(k).proc == "ORIG")) { fpl_remove(k); di--; }
+    if (k > 0 && !(IT(k).proc == "ORIG")) { if (IT(k).proc.empty() && !IT(k).via.empty()) s_ins[0].via = IT(k).via; fpl_remove(k); di--; }   // via: the airway up to here stays known (FPL CLR)
   } else if (nins > 0 && prevw && star && s_ins[0].t == IT_WPT && dct_joins_item(pp_ok ? &pp : nullptr, *prevw, s_ins[0], nins > 1 ? &s_ins[1] : nullptr)) {
     dlog(0, "arrival: %s -> %s linked direct", prevw->id.c(), s_ins[0].w.id.c());
   } else if (nins > 0 && prevw && star) {

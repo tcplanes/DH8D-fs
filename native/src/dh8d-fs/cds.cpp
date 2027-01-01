@@ -1,4 +1,5 @@
 #include "dh8d.h"
+#include "keep.h"
 #include "dh8d_radio.h"
 #include "sys.h"
 #include "rec.h"
@@ -166,6 +167,10 @@ static void update() {
   }
   for (int u = 0; u < 2; u++) lvs(l_pub[u], RV.u[u].pg == PG_CDS ? cur[u] * 10 + page[u] : -1);   // test output: page shown
 }
+
+// ---- state slots (keep.h)
+DH8D_KEEP(cds) { KEEP(cur, page); }
+// ---- end of state slots
 
 }  // namespace dh8d
 

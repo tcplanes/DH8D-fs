@@ -66,11 +66,12 @@ const SimRow kSim[] = {
   {"sim/graphics/scenery/sun_pitch_degrees", 0, 0, NAN, "sun_pitch", nullptr, nullptr, 0, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
   {"sim/graphics/view/pilots_head_psi", 0, 0, 0, nullptr, nullptr, nullptr, 0, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
   {"sim/time/local_date_days", 0, 0, NAN, "date_days", nullptr, nullptr, 0, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
+  {"sim/time/local_date_year", 0, 0, NAN, "date_year", nullptr, nullptr, 0, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
   {"sim/time/total_running_time_sec", 0, 0, NAN, "run_time", nullptr, nullptr, 0, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
   {"sim/time/zulu_time_sec", 0, 0, NAN, "zulu_sec", nullptr, nullptr, 0, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
   {"sim/weather/temperature_ambient_c", 0, 0, NAN, nullptr, "AMBIENT TEMPERATURE", "celsius", 1, 0, nullptr, nullptr, 0, 0, nullptr, 0, 0, 0, 0},
 };
-const int kSimN = 67;
+const int kSimN = 68;
 const SimCmd kSimCmd[] = {
   {"sim/autopilot/fdir_toggle", "TOGGLE_FLIGHT_DIRECTOR", 0, nullptr, 0},
   {"sim/engines/TOGA_power", "AUTO_THROTTLE_TO_GA", 0, nullptr, 0},
