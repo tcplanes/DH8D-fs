@@ -18,8 +18,7 @@ enum { O_EFB = 686 };                                    // system order (after 
 
 enum Page { P_HOME, P_SB, P_OFP, P_LOAD, P_PERF, P_GROUND, P_STATES, P_FAIL, P_SET, P_SYS, P_CALC, P_KNEE, P_CHARTS,
             P_THR, P_COUNT };
-// Settings navigation pages (efb_settings.cpp SET_NAV, 1-based): opened directly by the desktop "This tablet" item and the
-// Throttle calibration app
+// Settings navigation pages (efb_settings.cpp SET_NAV, 1-based): opened directly by the Throttle calibration app
 enum { SET_TAB_SOUND = 3, SET_TAB_UNITS = 5, SET_TAB_CONTROLS = 6, SET_TAB_ABOUT = 9 };
 extern int PAGE;                                         // page of the focused window, P_HOME = the desktop
 void go(int page);                                       // open / restore / focus that app's window (P_OFP / P_STATES: their tab)
@@ -103,6 +102,10 @@ struct Settings {
   int gnd_stby = 0;        
   int nws_yaw = 0;         // axis that turns the nose wheel: 0 tiller axis (default; pedals 8 deg), 1 yaw axis (70 deg); L:DH8D_OPT_NWS_YAW (airframe.cpp, fcs.cpp)
   int yoke_wear = 1;
+  int charts_night = 0;    // Charts view: 0 Day (default), 1 Night. Saved as charts_night.
+  int sb_hide = 0;         // Accounts: 1 masks the SimBrief ID on the tablet. Saved as sb_hide.
+  int hop_hide = 0;        // Accounts: 1 masks the Hoppie logon code on the tablet. Saved as hop_hide.
+  int fp_src = 1;          // Flight Planner: 0 Sim, 1 SimBrief (default). Saved as fp_src.
 };
 extern Settings SET;
 void save_settings();
@@ -154,6 +157,15 @@ bool fms_uplink(int unit = 0);  // unit 1 / 2 = that FMS (independent units), 0 
                                                      // route into the FMS (its own SimBrief fetch + FPL load)
 const char *fms_status();             // "" idle
 void simbrief_update();
+void route_listen();
+bool route_import();
+bool route_have();
+const char *route_status();
+bool plan_sim();
+bool route_pull();
+void route_atc_begin(int fms);
+void route_atc_update();
+void dispatch_update();
 bool metar_parse(const char *m, double *oat, double *qnh_hpa, double *wdir, double *wspd, double *gust);
 
 // ---- load & balance (efb_lb.cpp) ---------------------------------------------------------------------------------------

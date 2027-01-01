@@ -261,7 +261,7 @@ static void win_front(int p) { if (W[p].z != g_ztop || !g_ztop) W[p].z = ++g_zto
 int win_state(int p) { return p > 0 && p < P_COUNT ? W[p].st : 0; }
 bool win_maxed(int p) { return p > 0 && p < P_COUNT && W[p].max; }
 void win_open(int p) {
-  if (p == P_OFP) { TAB[P_SB] = 3; p = P_SB; }
+  if (p == P_OFP) { TAB[P_SB] = plan_sim() ? 1 : 3; p = P_SB; }
   else if (p == P_STATES) { TAB[P_GROUND] = 2; p = P_GROUND; }   // Ground Services > Aircraft state
   if (p <= P_HOME || p >= P_COUNT) return;
   if (app_disabled(p)) { app_refuse(p); return; }
@@ -366,11 +366,19 @@ static void drag_start(int kind, int p) {
 void draw_app(int p) {
   switch (p) {
     case P_SB: {
-      static const char *const tl[3] = {"Flight", "Load sheet", "Briefing (OFP)"};
       tu_begin(nullptr);
-      const int t = app_tabs(P_SB, tl, 3, 0, nullptr);
-      below_tabs();
-      if (t == 1) draw_simbrief(); else if (t == 2) draw_load_sheet(); else draw_ofp();
+      if (plan_sim()) {
+        static const char *const tl_sim[1] = {"Flight"};
+        if (app_tab_get(P_SB) != 1) app_tab(P_SB, 1);
+        app_tabs(P_SB, tl_sim, 1, 0, nullptr);
+        below_tabs();
+        draw_simbrief();
+      } else {
+        static const char *const tl[3] = {"Flight", "Load sheet", "Briefing (OFP)"};
+        const int t = app_tabs(P_SB, tl, 3, 0, nullptr);
+        below_tabs();
+        if (t == 1) draw_simbrief(); else if (t == 2) draw_load_sheet(); else draw_ofp();
+      }
       break;
     }
     case P_LOAD: draw_load(); break;
@@ -491,12 +499,11 @@ static void draw_desktop_icons() {   // drawn in passes so same-colour parts sha
   layer(LY_DESK);
   const float cw = 132, ch = 128;
   const int rows = (int)fmaxf(1, std::floor((desk_h() - 16) / ch) - 1);
-  struct Item { int kind, page; float x, y; const char *title; };   // kind 0 app, 1 this tablet, 2 theme (no recycle bin)
+  struct Item { int kind, page; float x, y; const char *title; };   // kind 0 app, 2 theme (no recycle bin)
   Item it[24]; int n = 0;
-  it[n++] = {1, P_SET, 0, 0, "This tablet"};
+  it[n++] = {0, P_SET, 0, 0, page_title(P_SET)};
   for (int i = 0; i < NAPP; i++) if (APPS[i].page != P_SET && app_shown(APPS[i])) it[n++] = {0, APPS[i].page, 0, 0, page_title(APPS[i].page)};
   const int nl = n;
-  it[n++] = {0, P_SET, 0, 0, page_title(P_SET)};
   it[n++] = {2, 0, 0, 0, SET.dark ? "Light mode" : "Dark mode"};
   const float by = 12 + rows * ch;
   for (int k = 0; k < n; k++) {
@@ -507,7 +514,6 @@ static void draw_desktop_icons() {   // drawn in passes so same-colour parts sha
   for (int k = 0; k < n; k++) {
     const Item &e = it[k];
     if (SHL.desk_sel == k + 1) { rect(e.x + 4, e.y, cw - 8, ch - 6, rgba(0.6f, 0.8f, 1, 0.25f)); rframe(e.x + 4, e.y, cw - 8, ch - 6, 0, rgba(0.6f, 0.8f, 1, 0.5f), 1); }
-    if (e.kind == 1) rrect(e.x + 30, e.y + 6, 72, 72, 10, rgba(0.16f, 0.18f, 0.20f));
     if (e.kind == 2) {
       const float cx = e.x + cw / 2, cy = e.y + 42;
       circle(cx, cy, 31, rgba(0.12f, 0.12f, 0.14f));
@@ -522,7 +528,6 @@ static void draw_desktop_icons() {   // drawn in passes so same-colour parts sha
   int pg[24]; float xs[24], ys[24]; int na = 0;
   for (int k = 0; k < n; k++) if (it[k].kind == 0) { pg[na] = it[k].page; xs[na] = it[k].x + 30; ys[na] = it[k].y + 6; na++; }
   icons_draw(pg, xs, ys, na, 72);
-  glyph(G_TABLET, it[0].x + 40, it[0].y + 16, 52, T.white);
   // shortcut badges: one fill + one stroke call
   batch_begin(rgb(0x0063B1), glyph_lw(22), T.white);
   for (int i = 0; i < na; i++) glyph(G_SHORTCUT, xs[i], ys[i] + 50, 22, rgb(0x0063B1));
@@ -547,7 +552,6 @@ static void draw_desktop_icons() {   // drawn in passes so same-colour parts sha
     if (hit(e.x, e.y, cw, ch - 4, e.title)) {
       SHL.desk_sel = k + 1;
       if (e.kind == 2) { SET.dark = !SET.dark; save_settings(); }
-      else if (e.kind == 1) { TAB[P_SET] = SET_TAB_ABOUT; win_open(P_SET); }
       else win_open(e.page);
     }
   }
@@ -705,7 +709,7 @@ static void draw_start() {
   layer(LY_START);
   rect(x, y, w, h, T.start_bg);
   static const int RG[3] = {G_POWER, G_SET, G_USER};
-  static const char *const RT[3] = {"Power", "rail:Settings", "rail:SimBrief"};
+  static const char *const RT[3] = {"Power", "rail:Settings", "rail:Route"};
   batch_begin(T.white, glyph_lw(28), T.white);   // rail glyphs: one call
   for (int k = 0; k < 3; k++) glyph(RG[k], x + 14, y + h - 4 - 56 * (k + 1) + 14, 28, T.white);
   batch_end();

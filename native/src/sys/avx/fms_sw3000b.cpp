@@ -490,6 +490,9 @@ static void fpl_mode(const char *mm) { if (CTX.fpl_mode == mm) CTX.fpl_mode = "N
 static void fplmenu_lsk(char s, int r, int sub) {
   if (sub == 1) {
     if (s == 'R' && r == 3) {
+#ifndef DH8_MSFS2020
+      if (SETTINGS.atc_rte) { atc_rte_request(); return; }
+#endif
       if (DL.cpdlc.empty()) flash("NO CPDLC CONNECTION");
       else if (cpdlc_downlink("REQUEST ROUTE CLEARANCE", "Y", -1)) flash("REQUEST SENT");
       return;

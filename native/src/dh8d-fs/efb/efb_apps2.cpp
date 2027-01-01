@@ -2,9 +2,11 @@
 #include <cstdio>
 #include <cstring>
 #include "efb.h"
+#include "../../sys/avx/fms_ctx.h"
 
 namespace dh8d {
 namespace efb {
+const dh8::avx::fms::PlanRoute &route_plan();
 using namespace ui;
 
 static Col lime() { const Pal &p = P(); return SET.dark ? p.accent : p.mid; }
@@ -122,7 +124,11 @@ static void sheet_summary() {
   const float x = KX + 40, xr = KX + KW - 40;
   text(x, KY + 52, "FLIGHT SUMMARY", 26, ink, L, true);
   char b[160];
-  if (OFP_ok) std::snprintf(b, sizeof b, "%s  %s - %s", OFP.callsign, OFP.orig, OFP.dest); else std::snprintf(b, sizeof b, "DH8D-fs");
+  if (plan_sim()) {
+    if (route_have()) { const auto &r = route_plan(); std::snprintf(b, sizeof b, "%s - %s", r.orig, r.dest); }
+    else std::snprintf(b, sizeof b, "DH8D-fs");
+  } else if (OFP_ok) std::snprintf(b, sizeof b, "%s  %s - %s", OFP.callsign, OFP.orig, OFP.dest);
+  else std::snprintf(b, sizeof b, "DH8D-fs");
   text(xr, KY + 52, b, 26, ink, R, true);
   rect(x, KY + 68, xr - x, 2, ink);
   LbOut o; lb_compute(PLAN, o);
@@ -166,7 +172,7 @@ static void sheet_ofp(int pg) {
   text(x, KY + 52, "SIMBRIEF OFP", 26, ink, L, true);
   if (OFP_ok) { char b[96]; std::snprintf(b, sizeof b, "%s  %s - %s", OFP.callsign, OFP.orig, OFP.dest); text(KX + KW - 40, KY + 52, b, 26, ink, R, true); }
   rect(x, KY + 68, KW - 80, 2, ink);
-  if (!OFP_text[0]) { text(KX + KW / 2, KY + KH / 2, "No OFP loaded - fetch one in the SimBrief app.", 26, Col{0.45f, 0.45f, 0.47f, 1}, C); return; }
+  if (!OFP_text[0]) { text(KX + KW / 2, KY + KH / 2, "No OFP loaded - fetch one in the Route app.", 26, Col{0.45f, 0.45f, 0.47f, 1}, C); return; }
   const char *c = OFP_text;
   for (int i = 0; i < (pg - 1) * OFP_LINES && *c; c++) if (*c == '\n') i++;
   float y = KY + 104;
@@ -181,9 +187,11 @@ static void sheet_ofp(int pg) {
 }
 void draw_kneeboard() {
   const Pal &p = P();
-  static const char *const DOC[2] = {"Flight summary", "SimBrief OFP"};
-  for (int i = 0; i < 2; i++) if (button(KX + i * 270, 80, 260, 56, DOC[i], g_doc == i ? B_ON : B_NORMAL, true, 24)) g_doc = i;
   text(KX + KW, 118, "Printed sheets - refreshed from the other apps", 22, p.sub, R);
+  static const char *const DOC[2] = {"Flight summary", "SimBrief OFP"};
+  const int nd = plan_sim() ? 1 : 2;
+  if (plan_sim()) g_doc = 0;
+  for (int i = 0; i < nd; i++) if (button(KX + i * 270, 80, 260, 56, DOC[i], g_doc == i ? B_ON : B_NORMAL, true, 24)) g_doc = i;
   const int np = g_doc == 1 ? ofp_pages() : 1;
   int &pg = g_pg[g_doc];
   if (pg > np) pg = np;

@@ -8,6 +8,7 @@
 
 namespace dh8d {
 namespace efb {
+const dh8::avx::fms::PlanRoute &route_plan();
 using namespace ui;
 
 static const char *F(const char *fmt, double v) {
@@ -19,13 +20,69 @@ static const char *F(const char *fmt, double v) {
 static Col lime() { const Pal &p = P(); return SET.dark ? p.accent : p.mid; }
 
 // ================================================================ SimBrief
+static void draw_plan_route() {
+  const Pal &p = P();
+  card(40, 90, 700, 380, "Flight planner");
+  text(64, 170, "Simulator route", 26, p.sub);
+  text(64, 220, route_have() ? route_status() : "Import the route from the flight planner.", 26, p.sub);
+  if (button(64, 270, 652, 84, "Import Route", B_ACCENT, true)) route_import();
+  text(64, 400, "The planner route has no fuel, weights, winds, or alternate.", 24, p.sub);
+
+  card(40, 500, 700, 500, "Use the plan");
+  const bool ok = route_have();
+  if (dh8::avx::fms::SETTINGS.dual_sync) { if (button(64, 570, 652, 80, "Send the route to the FMS", B_NORMAL, ok)) fms_uplink(); }
+  else {
+    if (button(64, 570, 318, 80, "Route to FMS 1", B_NORMAL, ok)) fms_uplink(1);
+    if (button(398, 570, 318, 80, "Route to FMS 2", B_NORMAL, ok)) fms_uplink(2);
+  }
+  text(64, 690, fms_status()[0] ? fms_status() : "Send to FMS loads the imported route.", 24, p.sub);
+
+  card(780, 90, 716, 910, "Flight");
+  if (!ok) { text(804, 180, "No planner route imported.", 30, p.sub); return; }
+  const auto &r = route_plan();
+  float y = 170;
+  char b[160];
+  std::snprintf(b, sizeof b, "%s %s  ->  %s %s", r.orig, r.dep_rwy, r.dest, r.dest_rwy);
+  text(804, y, b, 32, lime(), L, true); y += 56;
+  const float w = 668, x = 804;
+  kv(x, y, w, "SID", r.sid[0] ? r.sid : "none", p.text); y += 44;
+  kv(x, y, w, "SID transition", r.sid_trans[0] ? r.sid_trans : "none", p.text); y += 44;
+  kv(x, y, w, "STAR", r.star[0] ? r.star : "none", p.text); y += 44;
+  kv(x, y, w, "STAR transition", r.star_trans[0] ? r.star_trans : "none", p.text); y += 44;
+  if (r.app_type) std::snprintf(b, sizeof b, "type %d%s%s", r.app_type, r.app_suf[0] ? " " : "", r.app_suf);
+  else std::snprintf(b, sizeof b, "none");
+  kv(x, y, w, "Approach", b, p.text); y += 44;
+  kv(x, y, w, "Approach transition", r.app_trans[0] ? r.app_trans : "none", p.text); y += 44;
+  if (r.crz_ft > 0) std::snprintf(b, sizeof b, "%.0f ft", r.crz_ft); else std::snprintf(b, sizeof b, "none");
+  kv(x, y, w, "Cruise", b, p.text); y += 56;
+  text(x, y, "Enroute", 26, p.sub); y += 36;
+  int shown = 0;
+  for (int i = 0; i < r.n && shown < 12; i++) {
+    const auto &leg = r.legs[i];
+    if (leg.via[0]) std::snprintf(b, sizeof b, "%s  %s", leg.via, leg.ident[0] ? leg.ident : leg.name);
+    else std::snprintf(b, sizeof b, "%s", leg.ident[0] ? leg.ident : leg.name);
+    mono(x, y, b, 24, p.text); y += 32;
+    shown++;
+  }
+  if (r.n > shown) { std::snprintf(b, sizeof b, "%d more", r.n - shown); text(x, y, b, 24, p.sub); }
+}
+
 void draw_simbrief() {
   const Pal &p = P();
+  if (plan_sim()) { draw_plan_route(); return; }
   card(40, 90, 700, 380, "SimBrief account");
   text(64, 170, "User name or pilot ID", 26, p.sub);
   rrect(64, 186, 452, 72, 12, p.bg);
-  text(84, 234, SET.sb_id[0] ? SET.sb_id : "not set", 34, SET.sb_id[0] ? p.text : p.sub, L, true);
-  if (button(532, 186, 184, 72, "Edit")) keyboard_open(SET.sb_id, sizeof SET.sb_id, "SimBrief user name or pilot ID");
+  const bool sb_mask = SET.sb_hide && SET.sb_id[0];
+  text(84, 234, !SET.sb_id[0] ? "not set" : sb_mask ? "********" : SET.sb_id, 34, SET.sb_id[0] ? p.text : p.sub, L, true);
+  if (!SET.sb_id[0]) {
+    if (button(532, 186, 184, 72, "Edit")) keyboard_open(SET.sb_id, sizeof SET.sb_id, "SimBrief user name or pilot ID");
+  } else if (sb_mask) {
+    if (button(532, 186, 184, 72, "Show")) { SET.sb_hide = 0; save_settings(); }
+  } else {
+    if (button(532, 186, 88, 72, "Hide")) { SET.sb_hide = 1; save_settings(); }
+    if (button(628, 186, 88, 72, "Edit")) keyboard_open(SET.sb_id, sizeof SET.sb_id, "SimBrief user name or pilot ID");
+  }
   if (button(64, 290, 652, 84, OFP_busy ? "Fetching ..." : "Fetch latest OFP", B_ACCENT, !OFP_busy)) ofp_fetch();
   text(64, 420, OFP_err[0] ? OFP_err : OFP_ok ? "OFP ready" : "Plan your flight on simbrief.com, then fetch it here.", 26, OFP_err[0] ? p.warn : p.sub);
 
@@ -157,8 +214,9 @@ void draw_load() {
   for (int k = 0; k < Z_N; k++) { std::snprintf(b, sizeof b, "%d / %d", o.zone[k], kZoneSeats[k]); kv(64, y, 672, kZoneName[k], b, p.text, 26); y += 38; }
   kv(64, y, 672, "Bags (holds)", (std::snprintf(b, sizeof b, "%s  (fwd %s / aft %s)", wfmt(o.bags), wfmt(o.hold_fwd), wfmt(o.hold_aft)), b), o.hold_over ? p.bad : p.text, 26);
   y += 56;
-  if (button(64, y, 320, 80, "From OFP", B_NORMAL, OFP_ok)) ofp_to_load();
-  if (button(416, y, 320, 80, "Fuel target -> Ground", B_GHOST, true, 26)) { FUEL_TGT = PLAN.fuel; toast(T_INFO, "Refuel target %s", wfmt(FUEL_TGT)); }
+  const bool ofp = !plan_sim();
+  if (button(64, y, 320, 80, "From OFP", B_NORMAL, ofp && OFP_ok)) ofp_to_load();
+  if (button(416, y, 320, 80, "Fuel target -> Ground", B_GHOST, ofp, 26)) { FUEL_TGT = PLAN.fuel; toast(T_INFO, "Refuel target %s", wfmt(FUEL_TGT)); }
   y += 100;
   const bool gnd = stopped_on_ground();
   if (button(64, y, 320, 90, "Load now", B_ACCENT, gnd && !lb_boarding())) lb_load_now();
@@ -405,7 +463,7 @@ void draw_perf() {
     }
   }
   if (button(x + 132, y, 222, 56, "TOW from load plan", B_GHOST, true, 22)) { LbOut o; lb_compute(PLAN, o); PIN.tow = o.tow; PIN.lw = o.lw; }
-  if (button(x + 362, y, 124, 56, "From OFP", B_GHOST, OFP_ok, 22)) ofp_to_perf();
+  if (button(x + 362, y, 124, 56, "From OFP", B_GHOST, !plan_sim() && OFP_ok, 22)) ofp_to_perf();
   std::snprintf(b, sizeof b, obst ? "Wind" : PIN.ob_h > 0 ? "Obst %.0f ft" : "Obstacle", PIN.ob_h);
   if (button_t(x + 494, y, 178, 56, b, "Obstacle", obst || PIN.ob_h > 0 ? B_ON : B_GHOST, true, 22)) obst = !obst;
   y += 76;
