@@ -16,7 +16,12 @@ namespace efb {
 
 static const Settings kSetDefaults = {"", 0, -1, 0, 1.0, 84, 13, 0, 2, 0, {0, 0}, 1, 5, 2, 1.0, 1.0, 1.0, 0, 0};
 Settings SET = kSetDefaults;
-void settings_defaults() { SET = kSetDefaults; thr::defaults(); clv::defaults(); }
+void settings_defaults() {
+  SET = kSetDefaults;
+  static const int kTask[] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CHARTS, 0, 0};
+  for (int i = 0; i < TASK_SLOT_N; i++) SET.task_slot[i] = kTask[i];
+  thr::defaults(); clv::defaults();
+}
 void sb_publish() { dh8::avx::fms::sb_set_efb_id(SET.sb_id); }
 int PAGE = P_HOME;
 bool SCREEN_ON = true;
@@ -161,7 +166,10 @@ int settings_text(char *b, int n) {
                                   SET.cab_warm, SET.cab_acc_lvl, SET.cab_mus_auto, SET.cab_mus, SET.cab_mus_vol, SET.nws_yaw, SET.clip_hide ? 0 : 1, SET.hub_blk, SET.fms_apu, SET.covers, SET.tab_hide, SET.tab_up, SET.cab_accent);
   if (m >= n) return m;
   const int q = m + thr::cfg_text(b + m, n - m);
-  return q < n ? q + clv::cfg_text(b + q, n - q) : q;
+  if (q < 0 || q >= n) return q;
+  int r = q + clv::cfg_text(b + q, n - q);
+  for (int i = 0; i < TASK_SLOT_N && r > 0 && r < n; i++) r += std::snprintf(b + r, n - r, "task%d=%d\n", i + 1, SET.task_slot[i]);
+  return r;
 }
 void save_settings() {
   char b[2048];
@@ -221,6 +229,13 @@ int settings_line(char *l) {
     else if (!std::strcmp(l, "charts_night")) SET.charts_night = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "sb_hide")) SET.sb_hide = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "fp_src")) SET.fp_src = std::atoi(e) ? 1 : 0;
+    else if (l[0] == 't' && l[1] == 'a' && l[2] == 's' && l[3] == 'k' && l[4] >= '1' && l[4] <= '9') {
+      const int i = std::atoi(l + 4) - 1;
+      if (i >= 0 && i < TASK_SLOT_N) {
+        const int v = std::atoi(e);
+        SET.task_slot[i] = (v == 0 || (v > P_HOME && v < P_COUNT && v != P_OFP && v != P_STATES)) ? v : 0;
+      } else r = 0;
+    }
     else if (!std::strcmp(l, "steep")) SET.steep = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "plate")) { SET.plate = std::atoi(e); if (SET.plate < 0 || SET.plate > 2) SET.plate = 0; }
     else if (!std::strcmp(l, "hood_placard")) SET.spd_hide = std::atoi(e) ? 0 : 1;

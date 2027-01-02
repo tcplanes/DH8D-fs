@@ -703,33 +703,32 @@ static void draw_taskbar() {
   glyph(SET.tab_up ? G_TURN_DN : G_TURN_UP, turn_x + 8, y + 16, 28, T.white);
   batch_end();
   glyph(G_PLUG, batt_x + 26, y + 32, 14, T.lime);
-  // app buttons
+  // app buttons: one fixed slot per place that fits. An empty slot stays blank and keeps its place.
   const int foc = win_focused();
   const float bx0 = tvx + 54 + 4;
-  int ns = 0;
-  for (int i = 0; i < NAPP; i++) if (app_shown(APPS[i])) ns++;
-  const float bw = fminf(62, std::floor((rx - bx0 - 4) / (ns ? ns : 1)));
-  int pg[P_COUNT]; float xs[P_COUNT], ys[P_COUNT]; int n = 0;
-  for (int i = 0; i < NAPP; i++) {
-    if (!app_shown(APPS[i])) continue;
-    const int p = APPS[i].page;
-    const float bx = bx0 + n * bw;
+  const float bw = fminf(62, std::floor((rx - bx0 - 4) / TASK_SLOT_N));
+  int pg[TASK_SLOT_N]; float xs[TASK_SLOT_N], ys[TASK_SLOT_N]; int slot_of[TASK_SLOT_N]; int n = 0;
+  for (int k = 0; k < TASK_SLOT_N; k++) {
+    const int p = SET.task_slot[k];
+    const App *a = app_of(p);
+    if (!a || !app_shown(*a)) continue;
+    const float bx = bx0 + k * bw;
     if (W[p].st == 1 && foc == p) rect(bx, y, bw, TASKBAR_H, T.bar_sel);
-    pg[n] = p; xs[n] = bx + (bw - 32) / 2; ys[n] = y + 14; n++;
+    pg[n] = p; xs[n] = bx + (bw - 32) / 2; ys[n] = y + 14; slot_of[n] = k; n++;
   }
   icons_draw(pg, xs, ys, n, 32);
   for (int pass = 0; pass < 2; pass++) {   // running indicators: focused (lime) / other (grey), one call each
     batch_begin(Col{0, 0, 0, 0}, 0, pass ? T.lime : rgba(0.7f, 0.7f, 0.72f));
-    for (int k = 0; k < n; k++) {
-      const int st = W[pg[k]].st;
-      const bool f = foc == pg[k] && st == 1;
-      if (st != 0 && f == (pass == 1)) b_rrect(bx0 + k * bw + 6, y + TASKBAR_H - 4, bw - 12, 3, 0);
+    for (int i = 0; i < n; i++) {
+      const int st = W[pg[i]].st;
+      const bool f = foc == pg[i] && st == 1;
+      if (st != 0 && f == (pass == 1)) b_rrect(bx0 + slot_of[i] * bw + 6, y + TASKBAR_H - 4, bw - 12, 3, 0);
     }
     batch_end();
   }
-  for (int k = 0; k < n; k++) {
-    char tag[64]; std::snprintf(tag, sizeof tag, "task:%s", page_title(pg[k]));
-    if (hit(bx0 + k * bw, y, bw, TASKBAR_H, tag)) win_taskbar(pg[k]);
+  for (int i = 0; i < n; i++) {
+    char tag[64]; std::snprintf(tag, sizeof tag, "task:%s", page_title(pg[i]));
+    if (hit(bx0 + slot_of[i] * bw, y, bw, TASKBAR_H, tag)) win_taskbar(pg[i]);
   }
 }
 

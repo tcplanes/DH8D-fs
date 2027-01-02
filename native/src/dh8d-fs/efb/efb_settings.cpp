@@ -450,6 +450,14 @@ static void field_t(float x, float y, float w, const char *label, char *buf, int
   if (hit(x, y, w, 44, t)) keyboard_open(buf, cap, label);
 }
 static void set_save() { save_settings(); }
+static void set_task_slot(int slot, int v) {
+  if (slot < 0 || slot >= TASK_SLOT_N) return;
+  if (v != 0 && (v <= P_HOME || v >= P_COUNT || v == P_OFP || v == P_STATES)) return;
+  if (v == P_CHARTS && !charts_available()) return;
+  if (v) for (int i = 0; i < TASK_SLOT_N; i++) if (i != slot && SET.task_slot[i] == v) SET.task_slot[i] = 0;
+  SET.task_slot[slot] = v;
+  set_save();
+}
 
 // ================================================================ Settings: LAPTOP pages
 static float st_display(float x, float y, float w) {
@@ -510,7 +518,35 @@ static float st_personal(float x, float y, float w) {
   T(x, y + 14, "App mode", 19, false, L, c.text2);
   if (tgl(x, y + 40, SET.dark != 0, "App mode")) { SET.dark = !SET.dark; set_save(); }
   T(x + 66, y + 52, SET.dark ? "Dark" : "Light", 19, false, L, c.text);
-  return y + 90;
+  y += 90;
+  y = group(x, y, "Task bar");
+  y += hint(x, y, w, "Each slot is one place on the task bar, from the left. A slot can be left empty. The same app is moved if it is already in another slot.");
+  y += 16;
+  static Opt TASK_OPT[12];
+  static const SetFn TASK_SET[TASK_SLOT_N] = {
+    [](int v) { set_task_slot(0, v); }, [](int v) { set_task_slot(1, v); }, [](int v) { set_task_slot(2, v); },
+    [](int v) { set_task_slot(3, v); }, [](int v) { set_task_slot(4, v); }, [](int v) { set_task_slot(5, v); },
+    [](int v) { set_task_slot(6, v); }, [](int v) { set_task_slot(7, v); }, [](int v) { set_task_slot(8, v); },
+    [](int v) { set_task_slot(9, v); }, [](int v) { set_task_slot(10, v); }, [](int v) { set_task_slot(11, v); },
+    [](int v) { set_task_slot(12, v); },
+  };
+  TASK_OPT[0] = {0, "Empty", false};
+  int no = 1;
+  static const int TASK_APPS[] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CHARTS};
+  int apps[11];
+  const int napp = (int)(sizeof TASK_APPS / sizeof TASK_APPS[0]);
+  for (int i = 0; i < napp; i++) apps[i] = TASK_APPS[i];
+  for (int a = 1; a < napp; a++) {
+    const int v = apps[a]; int b = a - 1;
+    while (b >= 0 && std::strcmp(page_title(apps[b]), page_title(v)) > 0) { apps[b + 1] = apps[b]; b--; }
+    apps[b + 1] = v;
+  }
+  for (int i = 0; i < napp; i++) TASK_OPT[no++] = {apps[i], page_title(apps[i]), apps[i] == P_CHARTS && !charts_available()};
+  for (int i = 0; i < TASK_SLOT_N; i++) {
+    char lab[16]; std::snprintf(lab, sizeof lab, "Slot %d", i + 1);
+    y = row_list(x, y, w, lab, nullptr, nullptr, TASK_OPT, no, SET.task_slot[i], TASK_SET[i]);
+  }
+  return y + 20;
 }
 static void set_units(int v) { SET.units_lb = v; set_save(); toast(T_OK, "Weight unit: %s (tablet, engine display, MFD and FMS)", v ? "lb" : "kg"); }
 static void set_baro_in(int v) { SET.baro_in = v; set_save(); }

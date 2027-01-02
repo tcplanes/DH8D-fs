@@ -25,6 +25,8 @@ enum { O_EFB = 686 };                                    // system order (after 
 
 enum Page { P_HOME, P_SB, P_OFP, P_LOAD, P_PERF, P_GROUND, P_STATES, P_FAIL, P_SET, P_SYS, P_CALC, P_KNEE, P_CHARTS,
             P_THR, P_COUNT };
+// Task-bar app slots: one per 62 px button that fits between Task View and the tray. 0 = empty.
+enum { TASK_SLOT_N = 13 };
 // Settings navigation pages (efb_settings.cpp SET_NAV, 1-based): opened directly by the Throttle calibration app
 enum { SET_TAB_SOUND = 3, SET_TAB_UNITS = 5, SET_TAB_CONTROLS = 6, SET_TAB_ABOUT = 9 };
 extern int PAGE;                                         // page of the focused window, P_HOME = the desktop
@@ -120,6 +122,8 @@ struct Settings {
   int charts_night = 0;    // Charts view: 0 Day (default), 1 Night. Saved as charts_night.
   int sb_hide = 0;         // Accounts: 1 masks the SimBrief ID on the tablet. Saved as sb_hide.
   int fp_src = 1;          // Flight Planner: 0 Sim, 1 SimBrief (default). Saved as fp_src.
+  int task_slot[TASK_SLOT_N] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CHARTS, 0, 0};
+                           // task-bar slots left to right; 0 empty. Saved as task1 .. task13.
 };
 extern Settings SET;
 void save_settings();

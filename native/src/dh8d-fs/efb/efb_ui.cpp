@@ -730,13 +730,13 @@ __attribute__((visibility("default"), export_name("dh8defb_smoke_dump"))) void d
   dh8d::efb::shell_dump();
 }
 __attribute__((visibility("default"), export_name("dh8defb_smoke_cfg"))) void dh8defb_smoke_cfg(int mode) {
-  static char b[2048];
+  static char b[3072];
   if (mode == 0) {
     dh8d::efb::settings_text(b, sizeof b);
-    char o[2048]; int j = 0;
+    char o[3072]; int j = 0;
     for (int i = 0; b[i] && j < (int)sizeof o - 1; i++) o[j++] = b[i] == '\n' ? ';' : b[i];
     o[j] = 0;
-    char pre[2060]; std::snprintf(pre, sizeof pre, "EFBCFG|%s", o); dh8::plat::logmsg(pre);   // dh8::log cuts at 511 characters: the text is longer
+    char pre[3084]; std::snprintf(pre, sizeof pre, "EFBCFG|%s", o); dh8::plat::logmsg(pre);   // dh8::log cuts at 511 characters: the text is longer
     return;
   }
   dh8d::efb::SET.yoke_hide[0] = dh8d::efb::SET.yoke_hide[1] = 0;
@@ -745,6 +745,7 @@ __attribute__((visibility("default"), export_name("dh8defb_smoke_cfg"))) void dh
     s.sb_id[0] = 0; s.units_lb = 0; s.def_state = -1; s.dark = 0; s.bright = 1; s.pax_kg = 84; s.bag_kg = 13; s.rnd_fail = 0; s.wt_var = 2;
     s.baro_in = 0; s.bright_auto = 0; s.wallpaper = 5; s.accent = 2; s.vol_all = s.vol_eng = s.vol_env = 1; s.sync_baro = s.sync_lights = s.sync_mins = 0; s.cab_enable = 1; s.cab_cover = 0; s.cab_pack[0] = 0; s.cab_warm = 0; s.cab_accent[0] = 0; s.cab_acc_lvl = 0.7; s.cab_mus_auto = 1; s.cab_mus = 1; s.cab_mus_vol = 0.5; s.nws_yaw = 0; s.pos_sec = 0;
     s.tab_up = 0; s.rnd_excl = 0; s.rnd_multi = 0; s.fail_instr = 0; s.fail_escal = 0;
+    { using namespace dh8d::efb; Settings d; for (int i = 0; i < TASK_SLOT_N; i++) s.task_slot[i] = d.task_slot[i]; }
     dh8d::thr::defaults(); dh8d::clv::defaults();
   }
   char l[256]; int k = 0;
