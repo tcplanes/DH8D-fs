@@ -512,17 +512,31 @@ static void draw_shutdown() {
 static void draw_desktop_icons() {   // drawn in passes so same-colour parts share one render call
   layer(LY_DESK);
   const float cw = 132, ch = 128;
-  const int rows = (int)fmaxf(1, std::floor((desk_h() - 16) / ch) - 1);
   struct Item { int kind, page; float x, y; const char *title; };   // kind 0 app, 2 theme (no recycle bin)
+  // Rows from the top left, left to right, with a blank row between groups. 7 rows fit; this layout uses 5.
+  static const int R1[] = {-1, P_SET, P_THR};
+  static const int R2[] = {P_FAIL, P_SYS, P_CALC, P_GROUND};
+  static const int R3[] = {P_SB, P_LOAD, P_PERF, P_KNEE, P_CHARTS};
+  static const int *const GROUPS[] = {R1, R2, R3};
+  static const int GN[] = {3, 4, 5};
   Item it[24]; int n = 0;
-  it[n++] = {2, 0, 0, 0, SET.dark ? "Light mode" : "Dark mode"};   // first slot; Settings stands alone in the bottom left corner
-  for (int i = 0; i < NAPP; i++) if (APPS[i].page != P_SET && app_shown(APPS[i])) it[n++] = {0, APPS[i].page, 0, 0, page_title(APPS[i].page)};
-  const int nl = n;
-  it[n++] = {0, P_SET, 0, 0, page_title(P_SET)};
-  const float by = 12 + rows * ch;
-  for (int k = 0; k < n; k++) {
-    if (k < nl) { it[k].x = 10 + (k / rows) * cw; it[k].y = 12 + (k % rows) * ch; }
-    else { it[k].x = 10 + (k - nl) * cw; it[k].y = by; }
+  int grid_row = 0;
+  for (int g = 0; g < 3; g++) {
+    if (g) grid_row++;   // blank row between groups
+    int col = 0;
+    for (int i = 0; i < GN[g]; i++) {
+      const int p = GROUPS[g][i];
+      if (p < 0) {
+        it[n++] = {2, 0, 10 + col * cw, 12 + grid_row * ch, SET.dark ? "Light mode" : "Dark mode"};
+        col++;
+        continue;
+      }
+      const App *a = app_of(p);
+      if (!a || !app_shown(*a)) continue;
+      it[n++] = {0, p, 10 + col * cw, 12 + grid_row * ch, page_title(p)};
+      col++;
+    }
+    grid_row++;
   }
   // selection, special items
   for (int k = 0; k < n; k++) {
