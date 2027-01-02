@@ -22,9 +22,9 @@ core of the systems module started from its code, and the flight model rests on 
 
 The first versions of DH8D-fs ran on top of the FlightGear DHC-8 aircraft, which gave the initial measurements
 
-<img width="2048" height="1054" alt="image" src="https://github.com/user-attachments/assets/ea8156d0-0a3c-4f9a-be00-648377ef3368" />
+<img width="2048" height="1054" alt="image" src="https://raw.githubusercontent.com/tcplanes/DH8D-fs/main/docs/readme/cockpit_early_build.webp" />
 Early development build with some systems functioning, and general cockpit modelling done.
-<img width="1600" height="1000" alt="image" src="https://github.com/user-attachments/assets/87a253b3-df08-40ef-ab67-1ccb546d2a8a" />
+<img width="1600" height="1000" alt="image" src="https://raw.githubusercontent.com/tcplanes/DH8D-fs/main/docs/readme/cockpit_first_renders.webp" />
 Initial cockpit renders.
 
 (DHC-8 for FlightGear, GNU General Public License version 2 or, at your option, any later version). Since then we took new measurements,
