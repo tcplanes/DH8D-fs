@@ -136,14 +136,15 @@ void draw_simbrief() {
 void draw_ofp() {
   const Pal &p = P();
   static int scroll = 0;
-  card(40, 84, SW - 80, 920);
-  const int per = 30;
+  const float bot = app_bottom();
+  card(40, 84, FW - 80, bot - 104);
+  const int per = 30 + (int)((bot - FH) / 29);
   int total = 0;
   for (const char *c = OFP_text; *c; c++) if (*c == '\n') total++;
-  scroll += -wheel(40, 84, SW - 80, 920) * 5;
-  if (button(SW - 220, 100, 160, 70, "Up")) scroll -= per - 2;
-  if (button(SW - 220, 920, 160, 70, "Down")) scroll += per - 2;
-  if (button(SW - 220, 190, 160, 70, "Top", B_GHOST)) scroll = 0;
+  scroll += -wheel(40, 84, FW - 80, bot - 104) * 5;
+  if (button(FW - 220, 100, 160, 70, "Up")) scroll -= per - 2;
+  if (button(FW - 220, bot - 104, 160, 70, "Down")) scroll += per - 2;
+  if (button(FW - 220, 190, 160, 70, "Top", B_GHOST)) scroll = 0;
   scroll = (int)clamp(scroll, 0, total > per ? total - per : 0);
   const char *c = OFP_text;
   for (int i = 0; i < scroll && *c; c++) if (*c == '\n') i++;
@@ -157,12 +158,12 @@ void draw_ofp() {
     c = e ? e + 1 : c + n;
   }
   if (!OFP_text[0]) text(64, 140, "No OFP text.", 30, p.sub);
-  textf(SW - 140, 300, 22, p.sub, C, "%d / %d", scroll + 1, total + 1);
+  textf(FW - 140, 300, 22, p.sub, C, "%d / %d", scroll + 1, total + 1);
 }
 
 void draw_load_sheet() {
   const Pal &p = P();
-  card(40, 84, SW - 80, 920, "Load sheet (OFP)");
+  card(40, 84, FW - 80, 920, "Load sheet (OFP)");
   if (!OFP_ok) { text(64, 180, "No OFP loaded. Fetch it on the Flight tab.", 30, p.sub); return; }
   char b[96];
   std::snprintf(b, sizeof b, "%s %s   %s -> %s   %s", OFP.callsign, OFP.flt, OFP.orig, OFP.dest, OFP.ac);

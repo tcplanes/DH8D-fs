@@ -39,7 +39,8 @@ static const int DH8D_PAX_MAX = 80;
 static const double DH8D_CARGO_MAX = 10000;     // more than the max payload: catches typing errors only
 static const double DH8D_FUEL_MAX = 5400;
 static const double DH8D_FF_ENG_MAX = 2000, DH8D_FF_TOT_MAX = 4000, DH8D_FF_APU_MAX = 300;
-static const double DH8D_DEF_VS = 1500;         // default descent V/S, fpm (3 deg at DH8D descent ground speeds)
+static const double DH8D_DEF_VS = 2000;
+static const unsigned char SET_MARK = 3;
 static const double DH8D_MAX_ALT = 25000;
 static const int DH8D_VMO_MAX = 286;
 static const double DH8D_PLAN_TAS = 300;        // planning TAS before take-off (FPL SUMMARY), kt
@@ -110,7 +111,8 @@ struct Item {
   HoldDef hold;        // procedural hold (HA / HF / HM)
   int hold_ref = 0;    // IT_HOLD: the LN hold's id
   bool faf = false, map = false;
-  bool has_cond = false; double cond_alt = NIL;
+  bool has_cond = false;
+  double cond_alt = NIL;
   double crs = NIL;    // magnetic
   char tdir = 0;
   S16 label;
@@ -121,6 +123,7 @@ struct Item {
   double spd_pilot = NIL;
   Cons alt_chart;
   bool alt_pilot = false;
+  static constexpr unsigned CAPF = 0x43415046; unsigned capf = 0;
 };
 static const int MAXI = 160;
 
@@ -154,15 +157,13 @@ struct Pos {
 struct Pwr {
   bool on = false, has_power = false, user_off = false, accepted = false; double boot_t = 0; S8 state = "OFF";
   double off_z = NIL; S8 off_reason; S8 resume_kind; double off_time = NIL; double stby_z = NIL;
-  bool swl = false;
-  S16 swl_from; bool hard_off = false;
-  double swl_t = 0; S16 swl_to;
+  bool hard_off = false;
 };
 struct Settings {
   S16 hoppie_logon; S16 callsign; bool dl_enabled = false; double def_vs = DH8D_DEF_VS, def_fpa = 3.0; int debug = 1;
   double man_var = NIL, man_hdg = NIL; bool gps_desel = false; S16 simbrief_id;
-  bool dual_sync = false; unsigned char dual_set = 2; double disp_off = NIL; S16 sw;           // software version ("2000" / "3000")
-  S16 sw_fail; bool mono = false;       // failed load (message at the next start), 3000 MONOCHROME
+  bool dual_sync = false; unsigned char dual_set = SET_MARK; double disp_off = NIL; S16 spare1;
+  S16 spare2; bool mono = false;
   double rnp_man = NIL;
   bool mapd = false, temp_f = false, vmax = false; double spd_decel = NIL;   // 3000 MAP DISPLAY, PERF MENU, SPD LIM
   int spd_lim[2] = {0, 0}, spd_cstr[2] = {0, 0}, clb_lim[2] = {0, 0};      // {kt, ft}, 0 = nil
@@ -201,7 +202,7 @@ struct Ln {
   double in_lead = 0; DtoHold dto_hold; bool dto_big = false, dto_live = false; double dto_redraw = 0, relink_t = 0;
   double trk_rate = NIL, trk_prev = NIL, last_dt = 0;
   int icpt_it = 0; double icpt_ray = NIL; bool icpt_ok = false, hdg_icpt = false, noicpt_msg = false, icpt_done = false;
-  int ovfly_dct = 0, rf_msg = 0, alert_msg = 0; char fs_man = 0; bool appr_missed = false, appr_aval_msg = false;
+  int ovfly_dct = 0, rf_msg = 0, alert_msg = 0; char fs_man = 0; bool appr_missed = false, appr_aval_msg = false, appr_scale = false;
 };
 struct VEnt { int it = 0; double off = 0, alt = NIL, fill = NIL, vsr = NIL; bool auto_ = false; };   // auto_: the altitude is the flight plan's, also after later changes there
 struct VProf { double d = 0; S16 id; Cons c; double alt = NIL; int k = 0; };
@@ -369,16 +370,15 @@ void lnav_fpl_changed();
 struct DtoPath { int n = 0; double pts[400]; double tlat = 0, tlon = 0; int dir = 0; double straight = NIL; };
 void dto_path(double lat0, double lon0, double trk, const Wpt &w, double R, int dir, bool wind, DtoPath *res);
 int dto_find(const char *id);   // the plan waypoint a DTO by name means (ahead first, then the ones behind), 0 = not in the plan
-bool dct_joins(const Wpt *p, const Wpt &a, const Wpt &b, const Wpt *c);
-bool dct_joins_item(const Wpt *p, const Wpt &a, const Item &b, const Item *c);   // the same onto a plan item: no coded arc, course leg from a sane side
 void lnav_dto(int uid, char dir, bool fit = false);   // fit: extend until the turn circle reaches the point (legs of a procedure)
 void lnav_dto_new(const Wpt &w, char dir);
+void lnav_dto_crew(int uid, char dir);
+void lnav_man_leg();
 void lnav_cmd_hdg(double hdg, char dir);
 bool lnav_hdg_icpt_possible(double hdg_mag);
 void lnav_set_icpt(bool on);
 void lnav_cancel_hdg();
 void lnav_pvor(const Wpt &w, double crs_mag, bool inbound);
-void lnav_cancel_pvor();
 void lnav_set_offset(double nm);
 void arm_hold(Hold h);
 void cancel_hold(bool silent);
@@ -400,10 +400,13 @@ void appr_update();
 double dist_along_to(int k);
 double dist_to_dest();
 int vnav_list(VEnt *l);
-int vnav_alert_flags(int fms);
+int vnav_off_count(int fms);
+bool appr_vpath(double *dev, double *vs, double *tod);
+bool appr_on_final();
 double vwpt_dist(const VEnt &e);
 inline double e_alt(const VEnt &e) { return has(e.alt) ? e.alt : e.fill; }
 void vnav_set_manual(int it, double alt, double offset);
+void vnav_off(const char *why);
 void vnav_cancel(const char *why);
 bool vnav_set_tgt_vs(double vs, const char **err);
 bool vnav_vto(int n, const char **err);
@@ -416,7 +419,6 @@ void perf_update(double dt);
 
 void msg_add(const char *text, int lvl = 1);
 int msg_new_count();
-bool msg_is_dl(const Msg &m);
 bool msg_flashing();
 bool msg_blink_on();
 void flash(const char *text);
@@ -445,7 +447,7 @@ struct Page {
 };
 const Page *page_find(const char *name);
 void pages_register(const Page *p);     // PAGES[name] = p (later registration replaces: fms_sw page sets)
-void pages_register_3000(const Page *p);  // PAGES_3000[name] = p (S/W 3000 set, active while SW_NEW())
+void pages_register_3000(const Page *p);  // PAGES_3000[name] = p (S/W 3000 set)
 const Page *page_find_3000(const char *name);
 const Page *page_find_base(const char *name);   // PAGES_BASE
 bool page_is_3000(const Page *p);
@@ -456,9 +458,7 @@ void build_cdu_view(View &v);
 extern double SIM_RUN_TIME;   // sim run time, s
 double os_clock();
 
-bool SW_NEW();
 const char *sw_ver();
-void sw_saved();                         // version numbers of older saved states (fms_sw.cpp)
 const char *sw_acft();
 const char *acft_type();
 

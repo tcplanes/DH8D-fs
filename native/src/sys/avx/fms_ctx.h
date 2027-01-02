@@ -127,7 +127,7 @@ struct Ctx {
   bool inv_armed = false; double fman_ff = NIL, fman_gs = NIL; bool fman_has_alt = false; Wpt fman_alt;
   Str<28> verr; int vslot = 1; double tc_alt = NIL;
   PeCtx pe; PrCtx pr; PpCtx pp; PaCtx pa;
-  bool stest = false; double stest_t = 0; bool video = false; S16 sw_to; int dimw = 0;
+  bool stest = false; double stest_t = 0; bool video = false; int dimw = 0;
   S8 nl_cur; double nm_since = NIL; S16 nm_mode; int cabin = 0; double cabin_z = 0;
   bool dp_np = false; double dp_nlat = 0, dp_nlon = 0; bool dp_verify = false;
   S8 twx; bool sg_has = false; S8 sg_fr, sg_to; bool sg_req = false; bool wa_has = false; int nwa = 0; S8 wa[5]; bool wa_req = false;
@@ -167,8 +167,6 @@ bool fms_xfr_active();
 int fms_xfr_from();
 void fms_inst_tick(double dt);
 void fms_pair_tick(double dt);
-void fms_sw_check(bool had_load);
-void fms_page_check();
 void fms_nav_outputs_off();
 void fms_press(int id, const char *name);
 bool xfill_avail(const char *kind);

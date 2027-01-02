@@ -16,7 +16,7 @@ using avx::MfdScreen;
 static const float MW = 768, MH = 576;
 static const float OX = 0, OY = 2056;
 static int MF, PAT[8], PRUN[8];
-static g::Ref show_gns, m_brt, m_rng, m_arc, m_wx, m_terr, m_traf, m_wxi, m_xpwx, m_tcas_mode, m_tcas_pwr, m_elev, d_phi;
+static g::Ref show_fms, m_brt, m_rng, m_arc, m_wx, m_terr, m_traf, m_wxi, m_xpwx, m_tcas_mode, m_tcas_pwr, m_elev, d_phi;
 
 static void init() {
   MF = g::font("fonts/DH8DEFIS.ttf", g::ASSETS);
@@ -26,7 +26,7 @@ static void init() {
     std::snprintf(p, sizeof p, "main_panel/fms1/taws_b%d.png", k); PAT[k] = g::image(p);
     std::snprintf(p, sizeof p, "main_panel/fms1/taws_b%d_run.png", k); PRUN[k] = g::image(p);
   }
-  show_gns.bind("dh8/custom/anim/show_gns");
+  show_fms.bind("dh8/custom/anim/show_fms");
   m_brt.bind("dh8/custom/mfd/brt");
   m_rng.bind("dh8/custom/mfd/range");
   m_arc.bind("dh8/custom/mfd/arc");
@@ -709,7 +709,7 @@ static void page_map(const MfdScreen &S, const clicks::MfdState &M) {
     lbl_free(x - tw(s, 17), y - 2, x, y + 16);
     txt(x, y, s, 17, CW_, g::RIGHT);
   }
-  bool fms = PWR.on && POS.valid && !PWR.swl;   // mfd_fms_ok()
+  bool fms = PWR.on && POS.valid;   // mfd_fms_ok()
   MC.on = true; MC.x = gg.x; MC.y = gg.y; MC.r = gg.r - TERR_RING; MC.ymin = MAP_YMIN;
   if (fms) { draw_navaids(S, M, rng); draw_route(S, M); draw_radar_wpts(); draw_navaid_labels(); }
   if (m_traf.v() == 1) draw_traffic(M, gg.x, gg.y, ppn);
@@ -998,7 +998,7 @@ static void draw_mfd(const clicks::MfdState &M) {
 }
 
 static void draw() {
-  if (show_gns.v() != 4) return;
+  if (show_fms.v() != 4) return;
   const clicks::MfdState &M = clicks::mfd_state();
   g::save();
   g::translate(OX, OY);

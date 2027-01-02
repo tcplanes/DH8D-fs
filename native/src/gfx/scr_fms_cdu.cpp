@@ -14,7 +14,7 @@ static const float W = 640, H = 400, CW = 640.f / 24, CH = 34, TOP = 0.6f, FL = 
 static const float GW = 1.18f, GWS = 1.42f, GB = 0.03f;   // glyph width factor (GWS: small letters: lower, but as wide as the large ones) and half the bold offset (x font size), see draw_cells
 static const float LWL = 4.4f, LWS = 3.2f;   // stroke of the drawn characters (arrows, brackets, colon ...), large / small: as heavy as the letters
 static int font;
-static g::Ref show_gns, brt[2];
+static g::Ref show_fms, brt[2];
 
 static const float COLS[][3] = {
   {0.25f, 1.0f, 0.35f},   // C_NONE -> G (V_put default)
@@ -42,7 +42,7 @@ static inline g::Col cm(int c, float b) {
 
 static void init() {
   font = g::font("fonts/DH8DLegend.ttf", g::ASSETS);
-  show_gns.bind("dh8/custom/anim/show_gns");
+  show_fms.bind("dh8/custom/anim/show_fms");
   brt[0].bind("dh8/custom/fms/brt");
   brt[1].bind("dh8/custom/fms2/brt");
 }
@@ -155,15 +155,6 @@ static void draw_xfill(const View &, float b) {   // crossfill in progress: one 
     g::rect(x0, y1, t, y0 - y1, w); g::rect(x1 - t, y1, t, y0 - y1, w);
   }
 }
-static void draw_bar(const View &v, float b) {
-  float s = gS, x0, y0, x1, y1;
-  g::Col w = cm(C_W, b);
-  P(1.3, 9.2, x0, y0); P(19.6, 9.85, x1, y1);
-  g::frame(x0, y1, x1 - x0, y0 - y1, w); g::frame(x0 + 1, y1 + 1, x1 - x0 - 2, y0 - y1 - 2, w);
-  double f = v.sp[0] < 0 ? 0 : v.sp[0] > 1 ? 1 : v.sp[0];
-  float fx = x0 + 3 * s + (x1 - x0 - 6 * s) * (float)f;
-  if (fx > x0 + 3 * s) g::rect(x0 + 3 * s, y1 + 3 * s, fx - x0 - 3 * s, y0 - y1 - 6 * s, cm((int)v.sp[1], b));
-}
 static void draw_fill(const View &v, float b) {
   auto q = [&](double c0, double r0, double c1, double r1, int col) {
     float x0, y0, x1, y1;
@@ -250,7 +241,6 @@ static void draw_view(const View &v, float ox, float oy, float s, float b) {
   }
   switch (v.special) {   // V_fn entries (drawn in gfx order, after the lines added before them)
     case VS_XFILL_UNITS: draw_xfill(v, b); break;
-    case VS_SW_BAR: draw_bar(v, b); break;
     case VS_SW_FILL: draw_fill(v, b); break;
     case VS_BUS_FAIL: draw_bus_fail(b); break;
     case VS_HOLD: draw_hold(v, b); break;
@@ -296,7 +286,7 @@ static void cdu_screen(int unit, float ox, float oy) {
 }
 
 static void draw() {
-  if (show_gns.v() != 4) return;
+  if (show_fms.v() != 4) return;
   // black surround of the CDU screens (panel Y 2632..3056), then the screens
   const double per = g::cache_touched(0.6) ? 0.03 : 0.12;
   auto key = [](int unit) { int cat = 0, pc, pr; const int pn = avx::fms::msg_picture(unit, cat, pc, pr); return pn < 0 ? (uint64_t)0 : (uint64_t)(cat * 1000 + pn + 1); };

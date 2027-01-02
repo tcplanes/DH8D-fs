@@ -31,7 +31,7 @@ static bool fcu_latch = false; static bool fcu_had_p = false; static int fcu_ref
 
 static int lv_rollk = -1;
 static AV a_ail{"AILERON POSITION", "position", 0}, a_hdl{"SPOILERS HANDLE POSITION", "percent over 100", 0};
-static int lv_s[4] = {-1, -1, -1, -1}, lv_gnd = -1, lv_lock = -1, lv_rud = -1, lv_sync = -1, lv_sadv = -1;
+static int lv_s[4] = {-1, -1, -1, -1}, lv_gnd = -1, lv_lock = -1, lv_rud = -1, lv_sync = -1;
 static int lv_frud[2] = {-1, -1}, lv_fjam[2] = {-1, -1}, lv_fgnd[2] = {-1, -1}, lv_flock = -1;
 static double pos[4], k_spl = -1, resync_t = 0, hdl_last = NAN, want_last = -1;
 static int retry = 0;
@@ -54,7 +54,7 @@ static void init() {
   const char *n[4] = {"DH8D_SPLR_LO", "DH8D_SPLR_LI", "DH8D_SPLR_RI", "DH8D_SPLR_RO"};
   for (int i = 0; i < 4; i++) lv_s[i] = lv(n[i]);
   lv_gnd = lv("DH8D_SPLR_GND"); lv_lock = lv("DH8D_SPLR_OUTBD_LOCK"); lv_rud = lv("DH8D_RUD_ACT"); lv_sync = lv("DH8D_SPLR_SYNC_OFF");
-  lv_sadv = lv("DH8D_FCS_SPLR_ADV");
+
   lv_frud[0] = lv("DH8D_FAIL_RUD_ACT1"); lv_frud[1] = lv("DH8D_FAIL_RUD_ACT2");
   lv_fjam[0] = lv("DH8D_FAIL_SPLR_JAM1"); lv_fjam[1] = lv("DH8D_FAIL_SPLR_JAM2");
   lv_fcable = lv("DH8D_FAIL_SPLR_CABLE"); lv_flock = lv("DH8D_FAIL_SPLR_OUTBD_LOCK"); lv_rollk = lv("DH8D_ROLL_AUTH");
@@ -93,8 +93,8 @@ static void update() {
   const bool cable = lvg(lv_fcable) > 0.5;
   for (int i = 0; i < 2; i++) {
     SX.splr_off[i] = on(ssw[i]);
-    // PUSH OFF legend: pushed off, a jammed pair, or (wheels disconnected) the spoiler wheel far ahead of the ailerons (fcs.cpp)
-    lamp(ssw[i], pwr && (SX.splr_off[i] || std::lround(lvg(lv_fjam[i])) == 1 || lvg(lv_sadv) > 0.5) ? 1 : 0);
+    // PUSH OFF legend: pushed off, a jammed pair, or the cables / linkage to the spoilers broken
+    lamp(ssw[i], pwr && (SX.splr_off[i] || std::lround(lvg(lv_fjam[i])) == 1 || cable) ? 1 : 0);
     ok[i] = !SX.splr_off[i] && psup[i] >= kSplrPsi && !cable;
   }
   // DH8D_FAIL_SPLR_OUTBD_LOCK freezes the lock-out where it is: SPLR OUTBD once the pair is still free above 185 kt or

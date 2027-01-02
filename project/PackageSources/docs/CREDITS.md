@@ -55,7 +55,7 @@ FlightGear DHC-8 README.
 - Liberation Sans 2.00.1 (Red Hat, Inc.; digitized data Google Corporation), used for baked panel lettering and, as outlines, for the registration plate (`regplate_glyphs.gen.h`) - `Liberation-OFL.txt`
 - Nunito (The Nunito Project Authors), outlines of a few letters, used for the lettering of the tcplanes livery
 
-## Cat pictures (html_ui, SASL/assets/extra)
+## Cat pictures (html_ui, DATA/assets/extra)
 
 Videos from Wikimedia Commons, cut, cropped and scaled, joined into loops, put together as picture sheets with 256 colours (cat04 and
 cat09 also made brighter). Each sheet stays under the licence of its video.

@@ -147,4 +147,5 @@ static void update() {
 
 static void radio_msfs_init() { dh8::misc::radio_msfs::init(); }
 static void radio_msfs_update() { dh8::misc::radio_msfs::update(); }
+// after every module that writes the audio selection (spu 9x, zmisc 5xx), before switch_anim 1000
 DH8_SYSTEM(radio_msfs, 990, radio_msfs_init, radio_msfs_update)

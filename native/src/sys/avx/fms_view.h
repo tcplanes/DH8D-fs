@@ -42,7 +42,7 @@ enum Col : uint8_t { C_NONE, C_G, C_C, C_W, C_Y, C_M, C_A, C_R, C_D, C_O, C_GR, 
 // C_C mode light blue; prompts C_W, warnings C_Y / C_A and C_GR / C_D as named
 struct Cell { char ch = 0; uint8_t col = 0; bool small = false, inv = false; };
 struct VLine { float c1, r1, c2, r2, w; uint8_t col; };
-enum VSpecial { VS_NONE, VS_XFILL_UNITS, VS_SW_BAR, VS_SW_FILL, VS_BUS_FAIL, VS_HOLD };
+enum VSpecial { VS_NONE, VS_XFILL_UNITS, VS_SW_FILL, VS_BUS_FAIL, VS_HOLD };
 struct View {
   Cell cells[12][25];         // [row 1..11][col 1..24]
   int ngfx = 0; VLine gfx[48];

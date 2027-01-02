@@ -45,7 +45,7 @@ struct CmdRec { std::vector<std::pair<CmdFn, void *>> fns; bool active = false; 
 static std::unordered_map<std::string, CmdRec> &cmds() { static std::unordered_map<std::string, CmdRec> m; return m; }
 static CmdRec &cmd_rec(const std::string &name) {
   CmdRec &r = cmds()[name];
-  if (!r.state) r.state = slot_of(("CMND=" + name).c_str(), -1);
+  if (!r.state) r.state = slot_of(("CMND=" + name).c_str(), -1);   // command state (cockpit CMND= rows)
   return r;
 }
 void (*g_cmd_observer)(const char *name, Phase ph) = nullptr;   // test only

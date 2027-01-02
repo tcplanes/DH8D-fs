@@ -103,8 +103,9 @@ void draw_calc() {
 
 // ================================================================ Kneeboard (printed sheets)
 static int g_doc = 0, g_pg[2] = {1, 1};
-static const float KX = 248, KW = 1040, KY = 150, KH = 850, LH = 27;
-static const int OFP_LINES = 29;
+static const float KX = 248, KW = 1040, KY = 150, LH = 27;
+static float KH = 850;                                                            // higher on the upright tablet
+static int OFP_LINES = 29;
 static int ofp_pages() {
   int n = 0;
   for (const char *c = OFP_text; *c; c++) if (*c == '\n') n++;
@@ -172,7 +173,7 @@ static void sheet_ofp(int pg) {
   text(x, KY + 52, "SIMBRIEF OFP", 26, ink, L, true);
   if (OFP_ok) { char b[96]; std::snprintf(b, sizeof b, "%s  %s - %s", OFP.callsign, OFP.orig, OFP.dest); text(KX + KW - 40, KY + 52, b, 26, ink, R, true); }
   rect(x, KY + 68, KW - 80, 2, ink);
-  if (!OFP_text[0]) { text(KX + KW / 2, KY + KH / 2, "No OFP loaded - fetch one in the Route app.", 26, Col{0.45f, 0.45f, 0.47f, 1}, C); return; }
+  if (!OFP_text[0]) { text(KX + KW / 2, KY + KH / 2, "No OFP loaded - fetch one in the Route & OFP app.", 26, Col{0.45f, 0.45f, 0.47f, 1}, C); return; }
   const char *c = OFP_text;
   for (int i = 0; i < (pg - 1) * OFP_LINES && *c; c++) if (*c == '\n') i++;
   float y = KY + 104;
@@ -187,6 +188,9 @@ static void sheet_ofp(int pg) {
 }
 void draw_kneeboard() {
   const Pal &p = P();
+  const bool up = upright();                                                        // upright: the sheet over the whole width, the page buttons below it
+  KH = app_bottom() - KY - (up ? 104 : 24);
+  OFP_LINES = (int)((KH - 139) / 24.5f);
   text(KX + KW, 118, "Printed sheets - refreshed from the other apps", 22, p.sub, R);
   static const char *const DOC[2] = {"Flight summary", "SimBrief OFP"};
   const int nd = plan_sim() ? 1 : 2;
@@ -197,8 +201,8 @@ void draw_kneeboard() {
   if (pg > np) pg = np;
   if (pg < 1) pg = 1;
   if (g_doc == 0) sheet_summary(); else sheet_ofp(pg);
-  if (button(KX - 190, KY + KH / 2 - 60, 150, 120, "Prev page", B_NORMAL, pg > 1, 24)) pg--;
-  if (button(KX + KW + 40, KY + KH / 2 - 60, 150, 120, "Next page", B_NORMAL, pg < np, 24)) pg++;
+  if (button(up ? KX : KX - 190, up ? KY + KH + 16 : KY + KH / 2 - 60, up ? 260 : 150, up ? 64 : 120, "Prev page", B_NORMAL, pg > 1, 24)) pg--;
+  if (button(up ? KX + KW - 260 : KX + KW + 40, up ? KY + KH + 16 : KY + KH / 2 - 60, up ? 260 : 150, up ? 64 : 120, "Next page", B_NORMAL, pg < np, 24)) pg++;
   const int w = wheel(KX, KY, KW, KH);
   if (w) pg = (int)clamp(pg - w, 1, np);
 }

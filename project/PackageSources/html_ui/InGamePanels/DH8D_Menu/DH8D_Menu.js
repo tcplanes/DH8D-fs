@@ -17,7 +17,7 @@
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
 
   // ---- commands
-  var C = { PAX: 1, CARGO: 2, FUEL: 3, PRESET: 4, LOAD: 5, BOARD: 6, DEBOARD: 7, REFUEL: 8, STATE: 10, STATE_X: 11, DOOR: 12, GPU: 13, CHOCKS: 14, TUG: 15, STEER: 16,
+  var C = { PAX: 1, CARGO: 2, FUEL: 3, PRESET: 4, LOAD: 5, BOARD: 6, DEBOARD: 7, REFUEL: 8, STATE: 10, STATE_X: 11, DOOR: 12, GPU: 13, CHOCKS: 14, TUG: 15, STEER: 16, COVERS: 17,
             TEXT: 20, DL: 21, OFP: 22, OFP_LOAD: 23, OFP_PERF: 24, UPLINK: 25, OFP_NOW: 26, OPT: 30, SLOT_LOAD: 31, SLOT_SAVE: 32, IMPORT: 33 };
   var queue = [], wait = null;
   function cmd(c, a, b) {
@@ -44,9 +44,9 @@
 
   // ---- status
   var KEYS = ["READY", "PAX", "CARGO", "FUEL", "ZFW", "TOW", "LW", "CG_T", "CG_MIN", "TRIM", "WARN", "L_ZFW", "L_TOW", "L_FUEL", "L_PAX", "L_CG", "BRD", "BRDP", "REFU", "TGT", "JOB", "JOBP", "CAN",
-              "DOORS", "GPU", "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "RTE"];
+              "DOORS", "GPU", "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "COV", "FPS", "RTE"];
   var N_SLOT = 6, N_NAME = 4, SN = [];
-  var N_OPT = 27, S = { READY: 0 }, O = [];
+  var N_OPT = 28, S = { READY: 0 }, O = [];
   function unpack(v) { var r = ""; v = Math.round(v); for (var k = 0; k < 4; k++) { var d = v % 37; v = Math.floor(v / 37); if (d) r = (d < 11 ? String(d - 1) : String.fromCharCode(54 + d)) + r; } return r; }
   function name7(v) { var r = ""; v = Math.round(v); for (var k = 0; k < 7; k++) { var d = v % 128; v = Math.floor(v / 128); if (d > 31) r = String.fromCharCode(d) + r; } return r; }
   function bit(m, k) { return Math.floor(m / Math.pow(2, k)) % 2 === 1; }
@@ -99,7 +99,8 @@
       card("On board now", row("Passengers", "", '<span class="state" id="n_pax"></span>') + row("Fuel", "", '<span class="state" id="n_fuel"></span>') + row("Zero fuel weight", "", '<span class="state" id="n_zfw"></span>') +
         row("Weight", "", '<span class="state" id="n_tow"></span>') + row("Centre of gravity", "", '<span class="state" id="n_cg"></span>'));
 
-    var st = ""; STATES.forEach(function (x, k) { st += row(x[0], x[1], btn("arm:state:" + k, "Apply", "", "b_st" + k)); });
+    var ASK = '<div class="row"><div class="l">Covers and ties on in Cold &amp; Dark:</div><div class="r"><div class="seg"><button data-opt="27" data-v="1">YES</button><button data-opt="27" data-v="0">NO</button></div></div></div>';
+    var st = ""; STATES.forEach(function (x, k) { st += row(x[0], x[1], btn("arm:state:" + k, "Apply", "", "b_st" + k)) + (k ? "" : ASK); });
     var sl = ""; for (var q = 0; q < N_SLOT; q++) sl += row('<span id="sl_n' + q + '"></span>', '<span id="sl_t' + q + '"></span>', btn("arm:slload:" + q, "Load", "go", "b_sll" + q) + btn("arm:slsave:" + q, "Save", "", "b_sls" + q), "fold");
     var dr = ""; DOORS.forEach(function (x, k) { dr += '<div class="row" id="dr_' + k + '" data-door="' + k + '"><div class="l">' + x + '</div><div class="r"><div class="sw"><i></i></div></div></div>'; });
     $("p_ac").innerHTML =
@@ -109,7 +110,8 @@
       card("Ground services", row("Boarding", "", '<span class="state" id="g_b"></span>') + row("Deboarding", "", '<span class="state" id="g_d"></span>') + row("Refuelling", "", '<span class="state" id="g_r"></span>') +
         row("Pushback", "", '<span class="state" id="g_p"></span>') + '<div class="hint" id="g_hint"></div>') +
       card("Ground equipment", '<div class="row" id="gpudc" data-tg="gpudc"><div class="l">DC ground power</div><div class="r"><div class="sw"><i></i></div></div></div><div class="row" id="gpuac" data-tg="gpuac"><div class="l">AC ground power</div><div class="r"><div class="sw"><i></i></div></div></div>' +
-        '<div class="row" id="chk" data-tg="chk"><div class="l">Wheel chocks</div><div class="r"><div class="sw"><i></i></div></div></div>') +
+        '<div class="row" id="chk" data-tg="chk"><div class="l">Wheel chocks</div><div class="r"><div class="sw"><i></i></div></div></div>' +
+        '<div class="row" id="cov" data-tg="cov"><div class="l">Covers<small>Engine intakes with propeller ties, pitot probes and stall vanes. Take them off before the start.</small></div><div class="r"><div class="sw"><i></i></div></div></div>' + ASK) +
       card("Pushback without an add-on", row("Tug", '<span id="tug_t"></span>', btn("tug:1", "Connect", "", "b_tug") + btn("tug:2", "Push back", "go", "b_push") + btn("tug:3", "Pull forward", "", "b_pull") + btn("tug:4", "Stop", "stop", "b_stop"), "fold") +
         row("Steering", "Tail to the left or right.", '<div class="seg" id="steer"><button data-act="steer:-1">Left</button><button data-act="steer:-0.5">Half left</button><button data-act="steer:0">Straight</button><button data-act="steer:0.5">Half right</button><button data-act="steer:1">Right</button></div>', "fold")) +
       card("Doors", dr);
@@ -140,7 +142,7 @@
       card("Displays and FMS", seg(2, "Flight director", "", ["Two bars", "One symbol"]) + sw(10, "Copy the route between FMS 1 and 2", "Off: each FMS keeps its own route.") + sw(26, "APU on the fuel page", "Adds the APU to page FUEL 5/5 of the FMS.") + seg(7, "Same altimeter setting", "", SY) + seg(8, "Same minimums", "", SY) + seg(9, "Same display brightness", "", SY)) +
       card("Cockpit", sw(3, "Steep approach switch", "Adds the switch beside the landing flap selector.") + sw(22, "MTOP key", "Off: a blank plate on the engine control panel, as on most aircraft.") + seg(4, "Registration plate", "", ["By registration", "Label", "Engraved"]) + sw(5, "Airspeed limitations placard", "", 1) + sw(6, "Speed card", "", 1) +
         sw(11, "Captain's yoke", "", 1) + sw(12, "First officer's yoke", "", 1) + sw(24, "Yoke clipboards", "", 1) + seg(25, "Yoke hub covers", "", ["Silver", "Black"]) + seg(13, "Wear on the yokes", "", ["Off", "Light", "Strong"])) +
-      card("Exterior lights", seg(23, "Landing and taxi lights", "", ["LED", "Halogen"])) +
+      card("Exterior", seg(23, "Landing and taxi lights", "", ["LED", "Halogen"])) +
       card("Realism", seg(14, "Random failures", "", ["Off", "Low", "Medium", "High"]) +
         row("When the aircraft loads", "Applied at the next load.", '<div class="seg" id="o_21"><button data-opt="21" data-v="-1">As the sim</button><button data-opt="21" data-v="0">Cold &amp; dark</button><button data-opt="21" data-v="1">Turnaround</button><button data-opt="21" data-v="2">Taxi</button></div>', "fold") +
         row("One of my states instead", '<span id="d21"></span>', '<div class="seg" id="o_21s">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<button data-opt="21" data-v="' + (99 + n) + '" id="d21_' + n + '">' + n + "</button>"; }).join("") + "</div>", "fold"));
@@ -176,7 +178,7 @@
     }
     set("d21", O[21] >= 100 ? SN[Math.round(O[21]) - 100] || "" : "None chosen");
     for (k = 0; k < DOORS.length; k++) cls("dr_" + k, "on", (S.DOORS >> k) & 1);
-    cls("gpudc", "on", S.GPU_DC > 0.5); cls("gpuac", "on", S.GPU_AC > 0.5); cls("chk", "on", S.CHK > 0.5);
+    cls("gpudc", "on", S.GPU_DC > 0.5); cls("gpuac", "on", S.GPU_AC > 0.5); cls("chk", "on", S.CHK > 0.5); cls("cov", "on", S.COV > 0.5);
     [["g_b", S.GSX_B], ["g_d", S.GSX_D], ["g_r", S.GSX_R], ["g_p", S.GSX_P]].forEach(function (g) { var v = S.GSX ? Math.round(g[1]) : 0; state(g[0], S.GSX ? GS[v] || "\u2013" : "\u2013", v === 5 ? "ok" : v === 4 ? "warn" : ""); });
     set("g_hint", S.GSX ? "Call the services in their own menu. Doors, passengers, baggage and fuel follow them." : "No ground services add-on is running. The tablet and this panel load the aircraft on their own.");
     set("tug_t", S.TUGS > 1.5 ? "Moving, " + Math.abs(S.TUGV).toFixed(1) + " kt" : S.TUGS > 0.5 ? "Connected" : S.GSX_P === 5 ? "Pushback by the ground services" : "Not connected");
@@ -200,6 +202,7 @@
     ["b_ofpn", "b_ofpl", "b_ofpp", "b_up0", "b_up1", "b_up2"].forEach(function (b) { cls(b, "dis", ofp !== 2); });
     // options
     OPTS.forEach(function (i) { var g = $("o_" + i); if (g) each(g.children, function (b) { b.classList.toggle("on", +b.getAttribute("data-v") === Math.round(O[i])); }); });
+    each(document.querySelectorAll('[data-opt="27"]'), function (b) { b.classList.toggle("on", +b.getAttribute("data-v") === (O[27] > 0.5 ? 1 : 0)); });
     each(document.querySelectorAll("[data-sw]"), function (e) { var v = O[+e.getAttribute("data-sw")] > 0.5; e.classList.toggle("on", e.getAttribute("data-inv") ? !v : v); });
   }
   function each(l, fn) { for (var i = 0; i < l.length; i++) fn(l[i]); }
@@ -266,7 +269,7 @@
       b = t.closest("[data-opt]"); if (b) { var i = +b.getAttribute("data-opt"); O[i] = +b.getAttribute("data-v"); cmd(C.OPT, O[i], i); quiet(); show(); return; }
       b = t.closest("[data-sw]"); if (b) { var k = +b.getAttribute("data-sw"); O[k] = O[k] > 0.5 ? 0 : 1; cmd(C.OPT, O[k], k); quiet(); show(); return; }
       b = t.closest("[data-door]"); if (b) { var d = +b.getAttribute("data-door"); cmd(C.DOOR, (S.DOORS >> d) & 1 ? 0 : 1, d); return; }
-      b = t.closest("[data-tg]"); if (b) { var g = b.getAttribute("data-tg"); if (g === "gpudc") cmd(C.GPU, S.GPU_DC > 0.5 ? 0 : 1, 1); else if (g === "gpuac") cmd(C.GPU, S.GPU_AC > 0.5 ? 0 : 1, 2); else if (g === "chk") cmd(C.CHOCKS, S.CHK > 0.5 ? 0 : 1); else cmd(C.DL, S.LINK > 0.5 ? 0 : 1); }
+      b = t.closest("[data-tg]"); if (b) { var g = b.getAttribute("data-tg"); if (g === "gpudc") cmd(C.GPU, S.GPU_DC > 0.5 ? 0 : 1, 1); else if (g === "gpuac") cmd(C.GPU, S.GPU_AC > 0.5 ? 0 : 1, 2); else if (g === "chk") cmd(C.CHOCKS, S.CHK > 0.5 ? 0 : 1); else if (g === "cov") cmd(C.COVERS, S.COV > 0.5 ? 0 : 1); else cmd(C.DL, S.LINK > 0.5 ? 0 : 1); }
     });
     function at(ev) { var t = drag.el, r = t.getBoundingClientRect(); return (ev.clientX - r.left) / (r.width || 1) * SLIDER[drag.id].max; }
     app.addEventListener("mousedown", function (ev) { var t = ev.target.closest("[data-sl]"); if (!t || ev.button) return; drag = { el: t, id: t.getAttribute("data-sl") }; SLIDER[drag.id].drag = true; move(drag.id, at(ev), false); ev.preventDefault(); });

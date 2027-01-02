@@ -414,12 +414,14 @@ void hsi_rose(float cx, float cy, float R, double hdg, bool arc, float arc_half,
 }
 
 bool nav_src_ils(const NavSrc &n) { return n.rx < 2 && (n.kind == NK_LOC || D.nav[n.rx & 1].ils); }
-int nav_src_col(const NavSrc &n) { return n.rx >= 2 ? 3 : n.rx == 0 ? 1 : 2; }
+int nav_src_col(const NavSrc &n) { return n.rx >= 2 ? 3 : 1; }
+Col nav_col(const NavSrc &n) { return n.rx >= 2 ? MAG : CYN; }
+int nav_lbl_col(int, int s, const NavSrc &n) { return (n.rx & 1) != (s & 1) || (NS[0].rx == NS[1].rx && n.rx == NS[0].rx) ? 2 : 1; }
 bool nav_no_data(const NavSrc &n) { return n.rx >= 2 ? !S.di.cdu_pwr[n.rx & 1] : !eqp(n.rx ? EQ_NAV2 : EQ_NAV1); }
 static const char *src_name(const NavSrc &n, int s, int u, Col &c) {
   static char b[2][2][8];
   char *o = b[u & 1][s & 1];
-  const int k = nav_src_col(n); c = k == 3 ? MAG : k == 1 ? CYN : YEL;
+  c = nav_lbl_col(u, s, n) == 2 ? YEL : WHT;
   if (n.rx >= 2) { std::snprintf(o, 8, "FMS%d", n.rx - 1); return o; }
   const bool ils = nav_src_ils(n);
   std::snprintf(o, 8, "%s%d", ils ? "ILS" : "VOR", n.rx + 1);
@@ -429,10 +431,10 @@ const char *nav_src_name(int s, Col &c) { return src_name(NS[s & 1], s, 0, c); }
 const char *nd_src_name(int s, Col &c) { return src_name(NDS[s & 1], s, 1, c); }
 
 void navsrc_probe(int unit, int s, int src, double crs, double dev, bool cdi) {
-  static int id[2][2][6]; static bool init = false;
+  static int id[2][2][7]; static bool init = false;
   if (!init) {
-    init = true; static const char *const SUF[6] = {"SRC", "SRC_COL", "SRC_KIND", "SRC_CRS", "SRC_DEV", "SRC_CDI"};
-    for (int u = 0; u < 2; u++) for (int k = 0; k < 2; k++) for (int j = 0; j < 6; j++) {
+    init = true; static const char *const SUF[7] = {"SRC", "SRC_COL", "SRC_KIND", "SRC_CRS", "SRC_DEV", "SRC_CDI", "SRC_LBL"};
+    for (int u = 0; u < 2; u++) for (int k = 0; k < 2; k++) for (int j = 0; j < 7; j++) {
       char b[40]; std::snprintf(b, sizeof b, "DH8D_%s%d_%s", u ? "MFD" : "PFD", k + 1, SUF[j]); id[u][k][j] = lv(b); }
   }
   const int u = unit & 1, k = s & 1;
@@ -444,6 +446,7 @@ void navsrc_probe(int unit, int s, int src, double crs, double dev, bool cdi) {
   lvs(id[u][k][3], wrap360(std::round(crs)));
   lvs(id[u][k][4], dev);
   lvs(id[u][k][5], cdi ? 1 : 0);
+  lvs(id[u][k][6], src <= 0 ? 0 : nav_lbl_col(u, k, n));
 }
 
 BrgSrc brg_src(int s, int p) {

@@ -21,7 +21,7 @@ static bool cons_range(const Cons &c, double *lo, double *hi) {
 
 struct VPath {
   int n = 0; double d[72], a[72];   // breakpoints along the route (nm ahead of the aircraft, ft); beyond the last: level
-  bool ok = false, climb = false, alert = false;
+  bool ok = false;
   int first_it = 0; double first_alt = NIL, cap = NIL;   // first target ahead (its path altitude) / DESCENT cap
   bool capped = false;
   double tod_s = -1, next_s = -1;   // time to the TOD / to the next vertical point (s)
@@ -30,10 +30,8 @@ struct VPath {
 };
 static VPath g_vp[3];
 static VPath &VP() { return g_vp[FMS_ID == 2 ? 2 : 1]; }
-int vnav_alert_flags(int fms) {   // PFD (dh8d_pfd.cpp): 1 = VERT ALRT
-  const VPath &p = g_vp[fms == 2 ? 2 : 1];
-  return (p.alert ? 1 : 0);
-}
+static int g_off[3];
+int vnav_off_count(int fms) { return g_off[fms == 2 ? 2 : 1]; }
 
 double dist_along_to(int k) {
   int ti = to_index();
@@ -57,6 +55,7 @@ double dist_to_dest() {
 double vwpt_dist(const VEnt &e) {
   int k = fpl_index(e.it); if (!k) return NIL;
   double d = dist_along_to(k); if (isnil(d)) return NIL;
+  for (int i = to_index(); i < k; i++) if (IT(i).t == IT_DISC && !IT(i).skip) return NIL;
   return d + e.off;
 }
 int vnav_list(VEnt *l) {
@@ -97,16 +96,51 @@ void vnav_plan_alt(int uid) {
 void vnav_set_manual(int it, double alt, double offset) {
   VN.n_user = 1; VN.user[0] = VEnt(); VN.user[0].it = it; VN.user[0].off = nz(offset); VN.user[0].alt = alt; VN.tod_msg = false;
 }
-void vnav_cancel(const char *why) {
-  VN.n_user = 0; VN.vs_set = NIL; VN.vto = false; VN.active = false; VN.mode = "INACTIVE"; VN.lock_fpa = NIL;
+static void vnav_idle() {
+  VN.vs_set = NIL; VN.vto = false; VN.active = false; VN.mode = "INACTIVE"; VN.lock_fpa = NIL;
   VP() = VPath();
-  dlog(1, "VNAV cancelled %s", why ? why : "");
+}
+void vnav_off(const char *why) {
+  const bool on = !(VN.mode == "INACTIVE") && !VN.mode.empty();
+  if (on || LN.appr == 2) { g_off[FMS_ID == 2 ? 2 : 1]++; dlog(1, "VNAV cancelled %s", why ? why : ""); }
+  vnav_idle();
+}
+void vnav_cancel(const char *why) { vnav_off(why); VN.n_user = 0; }
+static const char *vnav_no_wpt() {
+  for (int i = 0; i < VN.n_user; i++) { const int k = fpl_index(VN.user[i].it); if (k && k >= to_index() && has(VN.user[i].alt) && isnil(vwpt_dist(VN.user[i]))) return "LINK NAV/FPL"; }
+  return nullptr;
+}
+bool appr_vpath(double *dev, double *vs, double *tod) {
+  const int ti = to_index();
+  if (!PWR.on || !POS.valid || !LN.valid || !ti) return false;
+  int fi = 0, mi = 0;
+  for (int k = 1; k <= FPL.n; k++) { const Item &it = IT(k); if (it.t != IT_WPT) continue; if (it.faf) fi = k; if (it.map && !mi) mi = k; }
+  if (!mi || ti > mi) return false;
+  auto alt_of = [](const Item &it) { return it.alt.has() && has(it.alt.a1) ? it.alt.a1 : has(it.w.elev) ? it.w.elev + 50 : NIL; };
+  double d = LN.dist_to, d_faf_map = 0; int pk = ti;
+  for (int k = ti + 1; k <= mi; k++) if (IT(k).t == IT_WPT) { d += gc_dist(IT(pk).w.lat, IT(pk).w.lon, IT(k).w.lat, IT(k).w.lon); pk = k; }
+  const double a_map = alt_of(IT(mi)), a_faf = fi && fi < mi ? alt_of(IT(fi)) : NIL;
+  if (isnil(a_map)) return false;
+  double fpa = 3.0;
+  const double vpa = appr_vpa();
+  if (has(vpa)) fpa = vpa;
+  else if (has(a_faf)) {
+    pk = fi; for (int k = fi + 1; k <= mi; k++) if (IT(k).t == IT_WPT) { d_faf_map += gc_dist(IT(pk).w.lat, IT(pk).w.lon, IT(k).w.lat, IT(k).w.lon); pk = k; }
+    if (d_faf_map > 0.5) fpa = clamp(std::atan((a_faf - a_map) / (d_faf_map * FT_PER_NM)) * R2D, 2.5, 4.5);
+  }
+  double path = a_map + d * FT_PER_NM * std::tan(fpa * D2R);
+  const bool level = has(a_faf) && path > a_faf;
+  if (level) path = a_faf;
+  *dev = POS.alt - path;
+  *vs = level ? 0 : -std::fmax(POS.gs, 80) * 101.27 * std::tan(fpa * D2R);
+  *tod = level ? d - (a_faf - a_map) / (FT_PER_NM * std::tan(fpa * D2R)) : -1;
+  return true;
 }
 bool vnav_set_tgt_vs(double vs, const char **err) {
   static VEnt l[9]; int n = vnav_list(l);
   const VEnt *to = nullptr;
   for (int i = 0; i < n; i++) if (has(l[i].alt)) { to = &l[i]; break; }
-  if (!to) { *err = "NO VNAV WPT"; return false; }
+  if (!to) { *err = vnav_no_wpt() ? vnav_no_wpt() : "NO VNAV WPT"; return false; }
   if (std::fabs(LN.xtk) > 12.5) { *err = "XTK TOO HIGH"; return false; }
   if (LN.offset != 0) { *err = "CLR SXTK"; return false; }
   double gs = std::fmax(POS.gs, 120);
@@ -207,17 +241,20 @@ void vnav_update(double dt) {
   int ti = to_index();
   VPath &P = VP();
   VN.tgt_it = 0; VN.has_tgt = false; VN.tgt_alt = NIL; VN.path_tgt = NIL; VN.dist = -1;
-  VN.active = false; P.alert = false;
+  VN.active = false;
   if (VN.mode.empty()) VN.mode = "INACTIVE";
   if (!PWR.on || !POS.valid || !ti || POS.on_ground) {
     if (POS.on_ground && !(VN.mode == "INACTIVE") && PERF.landed) vnav_cancel("landing");
+    else if (!POS.on_ground && PWR.on && POS.valid && LN.dr && !(VN.mode == "INACTIVE")) vnav_off("gap");
     VN.tod = -1; VN.vdev = 0; VN.vs_req = 0; P.ok = false; P.n = 0;
     vnav_outputs(); return;
   }
   if (!(VN.mode == "INACTIVE")) {
-    if (std::fabs(LN.xtk) > 12.5) { vnav_cancel("xtk"); msg_add("VNAV DISCONNECT", 1); }
-    else if (LN.appr == 2) vnav_cancel("approach active");
-    else if (LN.offset != 0) vnav_cancel("sxtk");
+    const Item *to = itp(LN.to_it);
+    if (std::fabs(LN.xtk) > 12.5) { vnav_off("xtk"); msg_add("VNAV DISCONNECT", 1); }
+    else if (LN.offset != 0) vnav_off("sxtk");
+    else if (PERF.posunc) vnav_off("position uncertain");
+    else if (to && (to->leg == "VA" || to->leg == "CA" || to->leg == "FA" || to->leg == "HA")) { vnav_off("leg to an altitude"); msg_add("VNAV DISCONNECT", 1); }
   }
   VN.n_list = vnav_list(VN.list);
   // sequencing frame(s): the distances to the new TO are not settled yet (LN.dist_to still the passed leg's) - a one-frame
@@ -227,6 +264,11 @@ void vnav_update(double dt) {
     P.settle--; VN.active = P.was_active; vnav_outputs(); return;
   }
   P.settle = 0;
+  if (!(VN.mode == "INACTIVE") && appr_on_final()) {
+    double dev = 0, vs = 0, tod = 0;
+    if (!P.was_active || (appr_vpath(&dev, &vs, &tod) && std::fabs(dev) < 175)) { dlog(1, "VNAV: approach path (%.0f ft)", dev); vnav_idle(); }
+    else vnav_off("approach path not within 175 ft");
+  }
   const double gs = std::fmax(POS.gs, 120);
   // CDU target (first vertical waypoint ahead with an altitude) and the VS required to make it from here
   {
@@ -242,7 +284,7 @@ void vnav_update(double dt) {
       break;
     }
   }
-  P.n = 0; P.ok = false; P.climb = false;
+  P.n = 0; P.ok = false;
   static VC c[64];
   const int nc = VN.mode == "INACTIVE" ? 0 : vnav_targets(c, 64);
   int e = -1;
@@ -297,28 +339,26 @@ void vnav_update(double dt) {
     VN.vs_req = (vpath_at(P, dl / 2) - vpath_at(P, -dl / 2)) / (tau / 60);
     const double pv0 = P.capped ? std::fmax(std::fmin(pv[0], P.cap), c[0].lo) : pv[0];
     if (VN.mode == "DESCENT" && pv0 > POS.alt + 200) {
-      P.climb = true; VN.vdev = POS.alt - pv0; VN.vs_req = (pv0 - POS.alt) / std::fmax(c[0].d / gs * 60, 0.05);
+      vnav_off("climb segment"); msg_add("VNAV DISCONNECT", 1);
+      VN.tod = -1; VN.vdev = 0; VN.vs_req = 0; VN.phase = "CRZ"; VN.cur_fpa = NIL;
+      vnav_build_profile(); vnav_outputs(); return;
     }
     // TOD: where the path first goes below the present level (cruise: below the aircraft; descent: the end of a level piece)
     double tod = -1;
     if (VN.mode == "CRUISE") tod = vpath_below(P, POS.alt);
-    else if (!P.climb && std::fabs(VN.vs_req) < 100 && std::fabs(VN.vdev) < 300) tod = vpath_below(P, p0 - 1);
+    else if (std::fabs(VN.vs_req) < 100 && std::fabs(VN.vdev) < 300) tod = vpath_below(P, p0 - 1);
     VN.tod = tod > 0.05 ? tod : -1;
     P.tod_s = VN.tod > 0 ? VN.tod / gs * 3600 : -1;
     P.next_s = c[0].d / gs * 3600;
     const bool leg_ok = leg_vnav_ok();
-    VN.active = leg_ok && (P.climb || VN.mode == "DESCENT" || (VN.mode == "CRUISE" && P.tod_s > 0 && P.tod_s <= 120));
+    VN.active = leg_ok && (VN.mode == "DESCENT" || (VN.mode == "CRUISE" && P.tod_s > 0 && P.tod_s <= 120));
     VN.phase = VN.mode == "DESCENT" ? "DES" : "CRZ";
-    // alerts: CDU messages (TOD 2 min / 15 s, vertical waypoint 15 s) and the PFD VERT ALRT (TOD within 60 s, level-off
-    // within 15 s)
     if (VN.mode == "CRUISE" && P.tod_s > 0) {
       if (P.tod_s < 120 && !VN.tod2_msg) { VN.tod2_msg = true; msg_add("TOP OF DESCENT ALERT", 1); }
-      if (P.tod_s < 15 && !VN.tod_msg) { VN.tod_msg = true; msg_add("VERTICAL WPT ALERT", 1); }
+      if (P.tod_s < 15 && !VN.tod_msg) { VN.tod_msg = true; msg_add("VPATH CAPTURE", 1); }
     }
     if (VN.mode == "DESCENT" && P.next_s < 15 && !VN.wpt_msg) { VN.wpt_msg = c[0].it; msg_add("VERTICAL WPT ALERT", 1); }
     if (VN.wpt_msg && VN.wpt_msg != c[0].it) VN.wpt_msg = 0;
-    P.alert = (VN.mode == "CRUISE" && P.tod_s > 0 && P.tod_s < 60) ||
-              (VN.mode == "DESCENT" && ((P.tod_s > 0 && P.tod_s < 15) || (VN.vs_req < -100 && P.next_s < 15)));
   } else {
     VN.tod = -1; VN.vdev = 0; VN.vs_req = 0; VN.phase = "CRZ"; VN.cur_fpa = NIL;
     P.first_it = 0; P.tod_s = P.next_s = -1;

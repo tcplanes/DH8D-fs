@@ -94,7 +94,7 @@ static void update() {
   if (SX.lock_clr[3]) { ctl_set(PTU_CNTRL, 0); ptu_cmd_t = 0; SX.lock_clr[3] = false; }     // "Clear" on the tablet: switched off, the check starts again
   if (PTU_LATCH && ptu_cmd_t > 5 && now() - ptu_seq_t > 20) ptu_lat = true;                 // a loaded flight needs a moment for its pressures
   SX.ptu_nopress = dc && !ptu_fail && ptu_cmd_t > 5;
-  // #3: gas-charged accumulator kept at 2600 .. 3250 psi by the DC motor pump (battery-essential), held in standby by the
+  // #3: gas-charged accumulator kept at 2600 .. 3250 psi by the DC motor pump (supplied by the standby battery itself), held in standby by the
   // isolation valve. The valve opens with the HYD #3 ISOL VLV switchlight (OPEN legend) or automatically in flight when No. 1
   // or No. 2 pressure is lost or both engines have failed. The indicated No. 3 pressure is taken downstream of the valve.
   const bool h3_cb = cb_off(CB_HYD3_CONT), h3_fail = lvg(lv_h3f) > 0.5 || h3_cb;   // HYD SYS 3 CONT = pump and isolation valve
@@ -102,7 +102,7 @@ static void update() {
   h.iso = dc && !h3_cb && (on(HYD3_ISO) || h3_auto);
   SX.hyd3_auto = h.iso && !on(HYD3_ISO);
   if (acc3 < 2600) dcmp = true; else if (acc3 >= 3250) dcmp = false;
-  const bool dcmp_run = dcmp && dc && !h3_fail && h.qty[2] > 0.05;
+  const bool dcmp_run = dcmp && S.el.v_hot_stby > 18 && !h3_fail && h.qty[2] > 0.05;
   acc3 += (dcmp_run ? 80.0 : 0) * t - (h.iso ? 6.0 : 0.02) * t - (h.qty[2] < 0.05 ? 60.0 * t : 0);
   acc3 = clamp(acc3, 0, 3300);
   dcmp_t = dcmp_run ? dcmp_t + t : 0;

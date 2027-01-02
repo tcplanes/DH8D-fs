@@ -532,18 +532,18 @@ static void update() {
   static int lv_raf = -1; if (lv_raf < 0) lv_raf = lv("DH8D_FAIL_RA_FAIL");
   const bool ra_ok = lvg(lv_raf) < 0.5 && !cb_off(CB_RAD_ALT);                   // no height, no modes
   if (dc && air && !test_now && ra_ok && ra < 2500) {
-    // ---- mode 5: below glideslope (ILS on NAV 1, gear down, 30 .. 1000 ft)
+    // ---- mode 5: below glideslope (ILS on NAV 1, gear down, 50 .. 925 ft)
     { static double t_nogs = 0; t_nogs = gs_ok ? 0 : t_nogs + t;
-      if (ra > 2000 || ra < 30 || t_nogs > 3) gs_cancel = false; }                // cancel ends: climb through 2000 ft, descent through 30 ft, ILS deselected
+      if (ra > 1900 || ra < 50 || t_nogs > 3) gs_cancel = false; }                // cancel ends: climb through 1900 ft, descent through 50 ft, ILS deselected
     { static double t_held = 0; t_held = on(WARN_BELOW_GS1) || on(WARN_BELOW_GS2) ? t_held + t : 0;
-      if (t_held >= 1 && ra < 2000 && ra > 30 && gs_ok) gs_cancel = true; }       // either BELOW G/S switchlight held for 1 s
+      if (t_held >= 1 && ra < 1900 && ra > 50 && gs_ok) gs_cancel = true; }       // either BELOW G/S switchlight held for 1 s
     W2.below_gs_cancel = gs_cancel;
     W2.below_gs = false;
-    if (gear_dn && !gs_cancel && gs_ok && ra > 30 && ra < 1000 && S.vs < 0) {
-      // soft (half volume) from 1.3 dots, hard from 2 dots below 300 ft; below 150 ft both widen to 3 dots at 50 ft
-      const double w = clamp((150 - ra) / 100, 0, 1), soft = 1.3 + 1.7 * w, hard = 2.0 + w;
+    if (gear_dn && !gs_cancel && gs_ok && ra > 50 && ra < 925 && S.vs < 0) {
+      // soft (half volume) from 1.3 dots, hard from 2 dots below 300 ft; below 150 ft they widen to 2.7 and 3.25 dots at 50 ft
+      const double w = clamp((150 - ra) / 100, 0, 1), soft = 1.3 + 1.4 * w, hard = 2.0 + 1.25 * w;
       const bool h = dots > hard && ra < 300; const int au = h ? AU_GLIDESLOPE : AU_GLIDESLOPE_SOFT;
-      if (h || dots > soft) { if (again(D_GS, au, lerp(ra, 150, 0.5, 1000, 4))) aural(au, h ? 1 : 3); sig(au, 5, false); W2.below_gs = true; }
+      if (h || dots > soft) { if (again(D_GS, au, lerp(ra, 150, 0.5, 925, 4))) aural(au, h ? 1 : 3); sig(au, 5, false); W2.below_gs = true; }
     }
     // ---- mode 1: excessive descent rate. Above the glideslope more, below it less descent rate is allowed: 150 fpm per dot, 300 at most, from 200 ft up
     if (ra > 50 && ra < 2330 - std::fmax(0, sink - 5000) * 0.012) {

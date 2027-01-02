@@ -286,22 +286,21 @@ int dto_find(const char *id) {
   for (int k = ti - 1; k >= 1; k--) if (IT(k).t == IT_WPT && IT(k).w.id == id) return k;
   return 0;
 }
-bool dct_joins(const Wpt *p, const Wpt &a, const Wpt &b, const Wpt *c) {
-  if (a.kind == "COND" || b.kind == "COND" || a.kind == "APT" || b.kind == "APT") return false;
-  const double d = gc_dist(a.lat, a.lon, b.lat, b.lon);
-  if (d > 200) return false;
-  if (d < 0.05) return true;
-  const double ab = gc_brg(a.lat, a.lon, b.lat, b.lon);
-  if (p && gc_dist(p->lat, p->lon, a.lat, a.lon) > 0.05 && std::fabs(norm180(ab - gc_brg(p->lat, p->lon, a.lat, a.lon))) > 110) return false;
-  if (c && gc_dist(b.lat, b.lon, c->lat, c->lon) > 0.05 && std::fabs(norm180(gc_brg(b.lat, b.lon, c->lat, c->lon) - ab)) > 110) return false;
-  return true;
+static void appr_set(int n, const char *why);
+static void sxtk_off(const char *why) { if (LN.offset != 0) { LN.offset = 0; dlog(1, "SXTK cancelled (%s)", why); } }
+void lnav_dto_crew(int uid, char dir) {
+  const Item *it = itp(uid);
+  if (!uid || !it) return;
+  const bool on_appr = LN.appr > 0 && it->t == IT_WPT && it->proc == "APP";
+  sxtk_off("DTO"); vnav_off("DTO");
+  lnav_dto(uid, dir);
+  if (on_appr) appr_set(2, "DTO to an approach waypoint"); else if (LN.appr == 2) appr_set(0, "DTO");
 }
-// b as a plan item: a coded arc into b starts at its own first fix, not at a; a course leg must be joined from the side it comes from
-bool dct_joins_item(const Wpt *p, const Wpt &a, const Item &b, const Item *c) {
-  if (b.t != IT_WPT || b.arc.has) return false;
-  const double ct = cf_coded(&b);
-  if (has(ct) && gc_dist(a.lat, a.lon, b.w.lat, b.w.lon) > 0.05 && std::fabs(norm180(gc_brg(a.lat, a.lon, b.w.lat, b.w.lon) - ct)) > 90) return false;
-  return dct_joins(p, a, b.w, c && c->t == IT_WPT ? &c->w : nullptr);
+void lnav_man_leg() {
+  sxtk_off("leg change");
+  const int vi = VN.tgt_it ? fpl_index(VN.tgt_it) : 0;
+  if (!(VN.mode == "INACTIVE") && vi && (vi < to_index() || IT(vi).proc == "DEST")) vnav_off("leg change");
+  if (LN.appr == 2) appr_set(0, "leg change");
 }
 void lnav_dto_new(const Wpt &w, char dir) {
   int pos = to_index(); if (!pos && LN.dr && fr_index()) pos = fr_index() + 1;
@@ -310,17 +309,9 @@ void lnav_dto_new(const Wpt &w, char dir) {
   Item it = item_wpt(w); it.via = "DIR";
   int uid = it.uid;
   fpl_insert(pos, it);
-  // the plan goes on behind the new point when that makes a sane leg (a gap only else, and always for an airport = a diversion)
-  Wpt pp; pp.lat = POS.lat; pp.lon = POS.lon;
-  auto item = [](int k) -> const Item * { return k <= FPL.n && IT(k).t == IT_WPT ? &IT(k) : nullptr; };
-  const bool gap = pos + 1 <= FPL.n && IT(pos + 1).t == IT_DISC;   // the gap the plan had there already
-  const int in = pos + 1 + (gap && IT(pos + 1).label == "*NO LINK*" ? 1 : 0);
-  const Item *nx = item(in);
-  const bool joins = nx && !(nx->proc == "DEST") && !(in > pos + 1 && nx->proc == "APP") && dct_joins_item(&pp, w, *nx, item(in + 1));   // (the gap ahead of the approach is the crew's)
-  if (joins && in > pos + 1) fpl_remove(pos + 1);
-  else if (!joins && !gap) fpl_insert(pos + 1, item_disc("*NO LINK*"));
-  fpl_changed(F("DTO new wpt %s%s", w.id.c(), joins ? "" : ", *NO LINK* behind it"));
-  lnav_dto(uid, dir);
+  if (!(pos + 1 <= FPL.n && IT(pos + 1).t == IT_DISC)) fpl_insert(pos + 1, item_disc("*NO LINK*"));
+  fpl_changed(F("DTO new wpt %s, *NO LINK* behind it", w.id.c()));
+  lnav_dto_crew(uid, dir);
 }
 
 void lnav_cmd_hdg(double hdg, char dir) {
@@ -357,11 +348,11 @@ void lnav_cancel_hdg() {
 }
 void lnav_pvor(const Wpt &w, double crs_mag, bool inbound) {
   double ct = norm360(crs_mag + magvar_at(w.lat, w.lon));
+  sxtk_off("PVOR"); vnav_off("PVOR"); if (LN.appr == 2) appr_set(0, "PVOR");
   LN.pvor.w = w; LN.pvor.crs = crs_mag; LN.pvor.crs_true = ct; LN.pvor.inbound = inbound; LN.has_pvor = true;
   LN.mode = "PVOR";
   dlog(1, "PVOR %s %03d %s", w.id.c(), (int)std::floor(crs_mag), inbound ? "INBD" : "OUTBD");
 }
-void lnav_cancel_pvor() { if (LN.mode == "PVOR") { LN.has_pvor = false; LN.mode = LN.to_it ? "FPL" : "NONE"; } }
 void lnav_set_offset(double nm) { LN.offset = nm; dlog(1, "SXTK offset %.1f NM", nm); }
 
 // ---------------------------------------------------------------- holding
@@ -493,6 +484,7 @@ static bool hold_update(Hold &h, double gs, double *oxtk, double *odtk, double *
   return true;
 }
 static void hold_enter(Hold &h) {
+  sxtk_off("holding");
   h.active = true; h.armed = false; h.circuits = 0;
   hold_geom(h, POS.gs);
   const char *e = hold_entry_type(h.entry.c(), h.inbd_true, h.turn, POS.trk);
@@ -560,7 +552,7 @@ static double intercept(double xtk_nm, double gs, double maxa) {
   return clamp(-std::atan(xtk_nm / L) * R2D, -maxa, maxa);
 }
 static double roll_law(double dtk_true, double xtk_nm, double ff, double gs) {
-  double icpt = intercept(xtk_nm, gs, LN.appr == 2 ? 60 : 45);
+  double icpt = intercept(xtk_nm, gs, 45);
   double err = norm180(dtk_true + icpt - POS.trk);
   LN.icpt = icpt;
   double roll = ff + 1.2 * err;
@@ -855,8 +847,9 @@ void lnav_update(double dt) {
       double alt_term = to->has_cond ? to->cond_alt : NIL;
       if (has(alt_term)) passed = POS.alt >= alt_term - 30;
       if (to->icpt && !LN.icpt_ok) { Wpt nn; double lc; if (icpt_line(FPL.items, FPL.n, ti, &nn, &lc, nullptr)) passed = false; }
-      alert = isnil(alt_term) && (rem - lead) / gs * 3600 < 20 && (j != 0 || hold_here);
-      if (isnil(alt_term) && (rem - lead) / gs * 3600 < 15 && LN.alert_msg != LN.to_it) {
+      const double alert_s = LN.appr == 2 ? 5 : 15;
+      alert = isnil(alt_term) && (rem - lead) / gs * 3600 < alert_s && (j != 0 || hold_here);
+      if (isnil(alt_term) && (rem - lead) / gs * 3600 < alert_s && LN.alert_msg != LN.to_it) {
         LN.alert_msg = LN.to_it;
         if (j || hold_here) msg_add("WAYPOINT ALERT", 1); else msg_add("NEXT LEG UNDEFINED", 1);
       }
@@ -917,16 +910,16 @@ void lnav_update(double dt) {
 void lnav_outputs() {
   if (FMS_ID != fms_nav_id()) return;
   bool valid = LN.valid && PWR.on;
-  set(D_SC_GTN750_flag, b2i(!valid));
+  set(D_SC_STEERX_flag, b2i(!valid));
   set(D_fms_lnav_valid, b2i(valid));
   if (valid) {
-    set(D_SC_GTN750_dtk, LN.dtk);
-    set(D_SC_GTN750_dev, -LN.xtk * 1.852);
-    set(D_SC_GTN750_hdef, clamp(-LN.xtk / (LN.fs / 2.5), -2.5, 2.5));
-    set(D_SC_GTN750_roll, LN.roll);
-    set(D_SC_GTN750_roll_valid, 1);
+    set(D_SC_STEERX_dtk, LN.dtk);
+    set(D_SC_STEERX_dev, -LN.xtk * 1.852);
+    set(D_SC_STEERX_hdef, clamp(-LN.xtk / (LN.fs / 2.5), -2.5, 2.5));
+    set(D_SC_STEERX_roll, LN.roll);
+    set(D_SC_STEERX_roll_valid, 1);
   } else {
-    set(D_SC_GTN750_dev, 0); set(D_SC_GTN750_hdef, 0); set(D_SC_GTN750_roll, 0); set(D_SC_GTN750_roll_valid, 0);
+    set(D_SC_STEERX_dev, 0); set(D_SC_STEERX_hdef, 0); set(D_SC_STEERX_roll, 0); set(D_SC_STEERX_roll_valid, 0);
   }
   set(D_fms_dtk, LN.dtk); set(D_fms_xtk_nm, LN.xtk); set(D_fms_roll_cmd, LN.roll); set(D_fms_to_dist_nm, LN.dist_to); set(D_fms_to_ete_min, LN.ete);
 }
@@ -987,6 +980,8 @@ static void appr_set(int n, const char *why) {
   LN.appr = n;
   static const char *NM[] = {"off", "armed", "active"};
   dlog(1, "APPROACH %s (%s)", NM[n], why ? why : "");
+  if (n == 2) sxtk_off("approach");
+  if (n == 1 && g_tuned_ver[FMS_ID == 2 ? 2 : 1] != FPL.ver && appr_navaid(nullptr, nullptr)) appr_tune("approach armed");
   if (n == 2) { LN.appr_missed = false; if (g_tuned_ver[FMS_ID == 2 ? 2 : 1] != FPL.ver && appr_navaid(nullptr, nullptr)) appr_tune("approach active"); }
 }
 bool lnav_arm_appr() { if (lnav_appr_avail()) { LN.appr_missed = false; LN.fs_man = 0; appr_set(1, "ARM APPR"); return true; } return false; }
@@ -1000,8 +995,9 @@ bool lnav_act_appr() {
   static Pt p; p.id = "INBOUND"; p.cf = false; p.arc_n = 0;
   gc_dest(A.lat, A.lon, norm360(crs + 180), 15, &p.lat, &p.lon);
   lnav_set_leg_pt(&p, IT(first).uid, "ACT APPR");
-  lnav_cmd_hdg(POS.hdg_mag, 0);
+  lnav_cmd_hdg(POS.hdg_mag, 0); LN.has_pvor = false;
   appr_set(2, "ACT APPR");
+  vnav_off("approach activated by the crew");
   return true;
 }
 bool lnav_missed_appr(const char **err) {
@@ -1019,7 +1015,36 @@ bool lnav_missed_appr(const char **err) {
   }
   return true;
 }
+static double appr_auto_s(int first, int fafi, int mapi, int eoa) {
+  if (!mapi && eoa) mapi = prev_wpt_index(eoa);
+  const int ti = to_index();
+  if (!ti || !mapi || ti < first || ti > mapi) return NIL;
+  int f = fafi && fafi < mapi ? fafi : prev_wpt_index(mapi);
+  if (f < first) f = first;
+  const int nx = next_wpt(f);
+  if (!nx) return NIL;
+  const Wpt &F0 = IT(f).w, &F1 = IT(nx).w;
+  const double gs = std::fmax(POS.gs, 60);
+  const bool ang = std::fabs(norm180(POS.trk - gc_brg(F0.lat, F0.lon, F1.lat, F1.lon))) <= 80;
+  int cap = 0;
+  for (int k = first; k <= f; k++) if (IT(k).t == IT_WPT && IT(k).capf == Item::CAPF) cap = k;
+  if (cap && ti <= f) {
+    if (ti > cap) return ang ? 0 : 5;
+    return ti == cap ? std::fmax((LN.dist_to - LN.lead) / gs * 3600, 0.1) : NIL;
+  }
+  if (!ang) return NIL;
+  if (ti > f) return 0;
+  double x; gc_xtk(F0.lat, F0.lon, F1.lat, F1.lon, POS.lat, POS.lon, &x, nullptr, nullptr);
+  if (ti != f || std::fabs(x) >= 0.3) return NIL;
+  return std::fmax((gc_dist(POS.lat, POS.lon, F0.lat, F0.lon) - 2) / gs * 3600, 0);
+}
+bool appr_on_final() {
+  int first, fafi, mapi, eoa; appr_items(&first, &fafi, &mapi, &eoa);
+  const int ti = to_index();
+  return LN.appr == 2 && ti && mapi && ti <= mapi && ti > (fafi && fafi < mapi ? fafi : mapi - 1);
+}
 void appr_update() {
+  LN.appr_scale = false;
   if (FPL.arr.app.empty()) { if (LN.appr != 0) appr_set(0, "no approach"); return; }
   int first, fafi, mapi, eoa; appr_items(&first, &fafi, &mapi, &eoa);
   double d = appr_eoa_dist();
@@ -1028,9 +1053,9 @@ void appr_update() {
   if (LN.appr == 0 && !LN.appr_missed && first && ti == first && LN.dist_to < 3 && appr_type_ok() && !LN.appr_aval_msg) {
     LN.appr_aval_msg = true; msg_add("APPR ARM AVAIL", 1);
   }
-  if (LN.appr == 1 && !(LN.mode == "HOLD") && ti && first && ti >= first) {
-    int lead = fafi ? fafi : first;
-    if (ti > lead || (ti == lead && LN.dist_to < 5 && std::fabs(LN.xtk) < 5) || (LN.has_fr_pt && LN.fr_pt.id == "*PPOS*" && ti >= lead)) appr_set(2, "inbound");
+  if (LN.appr == 1 && !(LN.mode == "HOLD") && first) {
+    const double s = appr_auto_s(first, fafi, mapi, eoa);
+    if (has(s) && s <= 0) appr_set(2, "inbound"); else LN.appr_scale = has(s) && s < 15;
   }
   if (LN.appr == 2 && LN.mode == "HOLD") appr_set(1, "holding");
   const Item *to = LN.to_it ? TO() : nullptr;

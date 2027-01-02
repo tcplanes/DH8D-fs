@@ -84,7 +84,7 @@ static void read_sensors() {
   AP.roll_mode = get(D_absu_roll_sub_mode);
 }
 static void power_update(double dt) {
-  PWR.has_power = get(D_switchers_ovhd_kln_on) == 1 && get(FMS_ID == 2 ? D_elec_bus27_volt_left : D_elec_bus27_volt_right) > 13;
+  PWR.has_power = get(D_switchers_ovhd_fmsu_on) == 1 && get(FMS_ID == 2 ? D_elec_bus27_volt_left : D_elec_bus27_volt_right) > 13;
   bool was = PWR.on;
   PWR.on = PWR.has_power && !PWR.user_off;
   if (PWR.on && !was) {
@@ -120,16 +120,16 @@ static void late_init() {
   load_saved();
   VN.tgt_vs = -SETTINGS.def_vs; VN.fpa = SETTINGS.def_fpa;
   dl_init();
-  dlog(1, "FMS module started; show_gns=%d", (int)get(D_anim_show_gns));
+  dlog(1, "FMS module started; show_fms=%d", (int)get(D_anim_show_fms));
 }
 static void frame(double dt) {
   if (!loaded) late_init();
   bool f1 = FMS_ID != 2;   // FMS2 runs this same frame in its own context: no MFD / datalink / save
   dbg_set(15, navdb::idx_ready() ? 1 : 0);
-  bool active = get(D_anim_show_gns) == 4;
+  bool active = get(D_anim_show_fms) == 4;
   if (!f1) { if (!active) { set(CUR->u_power, 0); PWR.on = false; return; } }
   else if (active != was_active) {
-    dlog(1, "FMS %s", active ? "installed (show_gns 4)" : "not installed");
+    dlog(1, "FMS %s", active ? "installed (show_fms 4)" : "not installed");
     was_active = active;
     if (!active) { set(CUR->u_power, 0); PWR.on = false; mfd_off(); }
   }
@@ -172,7 +172,7 @@ static void keys_process() {
   const clicks::FmsKey *q = nullptr;
   int n = clicks::fms_key_queue(&q);
   if (n <= 0) return;
-  bool on = get(D_anim_show_gns) == 4;
+  bool on = get(D_anim_show_fms) == 4;
   for (int i = 0; i < n; i++) {
     int unit = q[i].unit == 2 ? 2 : 1;
     if (!on || (unit == 2 && !FMS2_ON)) continue;
@@ -191,7 +191,7 @@ static int g_serial[2] = {0, 0};
 static double g_view_t[2] = {-1, -1};
 static const double VIEW_HZ = 15;   // screen cache: CDUs re-rendered at 15 Hz
 static void views_update() {
-  bool on = get(D_anim_show_gns) == 4;
+  bool on = get(D_anim_show_fms) == 4;
   for (int u = 1; u <= (FMS2_ON ? 2 : 1); u++) {
     double t = SIM_RUN_TIME;
     if (!g_key_dirty[u - 1] && g_view_t[u - 1] >= 0 && t - g_view_t[u - 1] < 1 / VIEW_HZ && t >= g_view_t[u - 1]) continue;
@@ -217,23 +217,18 @@ static void update() {
   SIM_RUN_TIME = s_runt.get();
   keys_process();
   { FmsWith w(1);
-    bool had_load = PWR.swl;
     frame(dt);
     sw_tick(dt);
-    fms_sw_check(had_load);
   }
   if (FMS2_ON) {
     { FmsWith w(2);
-      bool had2 = PWR.swl;
       frame(dt);
       sw_tick(dt);
-      fms_sw_check(had2);
-      fms_page_check();
       bool mn = msg_new_count() > 0;
       set(CUR->u_msg, (PWR.on && mn && (!msg_flashing() || msg_blink_on())) ? 1 : 0);
     }
     fms_pair_tick(dt);
-    if (get(D_anim_show_gns) == 4) { FmsWith w(fms_nav_id()); fms_nav_outputs_off(); }
+    if (get(D_anim_show_fms) == 4) { FmsWith w(fms_nav_id()); fms_nav_outputs_off(); }
     double ns = get(D_fms_nav_src);
     double pw = get(D_elec_bus27_volt_left) > 13 ? 1 : 0;
     if (pw == 1) for (int i = 0; i < DL.ninbox; i++) if (DL.inbox[i].new_ && DL.inbox[i].dir != "DN") { if (lua_mod(SIM_RUN_TIME, 1.0) >= 0.5) pw = 0; break; }

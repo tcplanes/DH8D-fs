@@ -22,7 +22,7 @@ using TcasSource = int (*)(TcasTgt *out, int max, TcasState *st);
 void set_tcas_source(TcasSource f);
 
 // deviation (ft, + above path) and RNP / alert flags
-struct FmsExtra { bool vnav; double vdev_ft; bool wpt_alert, vert_alert; const char *rnp; const char *to_wpt; };
+struct FmsExtra { bool vnav; double vdev_ft; const char *to_wpt; };
 using FmsSource = bool (*)(FmsExtra *out);
 void set_fms_source(FmsSource f);
 

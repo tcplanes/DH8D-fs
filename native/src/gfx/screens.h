@@ -12,6 +12,7 @@ void register_screen(const Screen &s);
 #define DH8_SCREEN(NAME, GAUGE, ORDER, INIT, DRAW) \
   static struct NAME##_scr { NAME##_scr() { ::dh8::scr::register_screen({#NAME, GAUGE, ORDER, INIT, DRAW}); } } NAME##_scr_inst;
 
+// device mouse phases (avionics screenMouseClick: 1 down, 2 drag, 3 up); kind WHEEL / CURSOR use v / nothing
 enum MouseKind { DOWN = 1, DRAG = 2, UP = 3, WHEEL = 4, CURSOR = 5 };
 struct Device {
   const char *id;

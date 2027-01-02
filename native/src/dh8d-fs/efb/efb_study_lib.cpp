@@ -242,9 +242,9 @@ void draw_systems() {
   t_now = now();
   phase = (float)std::fmod(t_now * 1.4, 1.0);
   KN = SN = 0;
-  ui::rect(0, 64, SW, SH - 64, K.bg);
+  ui::rect(0, 64, FW, FH - 64, K.bg);
   // tabs
-  const float tw = (SW - 28) / 13.f;
+  const float tw = (FW - 28) / 13.f;
   for (int i = 0; i < 13; i++) {
     const float x = 14 + i * tw;
     const bool on = i == g_tab;

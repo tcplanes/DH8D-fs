@@ -28,6 +28,7 @@ static int lv_cabpa = -1, lv_cabcall = -1;   // key segments PA / CALL / EMER; t
 static RawKey k_yatc[2] = {{"DH8D_ATC_ID1"}, {"DH8D_ATC_ID2"}};
 static int lv_mask[2] = {-1, -1}, lv_hot[2] = {-1, -1}, lv_int_live = -1, lv_selcal = -1, lv_pac[2] = {-1, -1};
 static int lv_out[2][4], lv_conf[2], lv_auto[2], lv_ftoff[2];
+static double tune_t[2] = {0, 0};
 static bool r4_down[2], was_pwr[2];
 static const double DIM_SHOW_S = 5;      // DIM/BRT goes away 5 s after the last knob click
 static const double SEL_S = 5;           // so does the tune window
@@ -94,8 +95,8 @@ static void lsk(int u, int k) {   // k 0..3 = L1..L4, 4..7 = R1..R4 (R4 = ATC se
   if (pg == PG_CHAN) {
     if (k == 0 || k == 4) { chan_radio(u, k == 4); return; }
     static const int CH[8] = {-1, 0, 2, -1, -1, 4, 6, -1};   // first channel beside the key
-    const int c = CH[k];                                     // presses: upper, lower channel, none
-    ru.exp_line = ru.exp_line == c ? c + 1 : ru.exp_line == c + 1 ? -1 : c;
+    const int c = CH[k];                                     // presses: upper, lower channel in turn
+    ru.exp_line = ru.exp_line == c ? c + 1 : c;
     if (ru.sel == RS_ATC) ru.sel = ru.exp;
     ru.sel_t = SEL_S;
     return;
@@ -106,7 +107,8 @@ static void lsk(int u, int k) {   // k 0..3 = L1..L4, 4..7 = R1..R4 (R4 = ATC se
     if (k == 5) RV.sql_t[s == RS_VHF1 ? 0 : s == RS_VHF2 ? 1 : 2] = 1;
   } else if (pg == PG_EXP_VOR) {
     const int r = s == RS_VOR2 ? 1 : 0;
-    if (k == 1) { RV.fms_tune[r] = !RV.fms_tune[r]; if (RV.fms_tune[r] && NAUX.dme_hold[r]) nav_dme_hold_toggle(r); }   // the FMS tuning ends a DME HOLD
+    if (k == 1) { RV.fms_tune[r] = !RV.fms_tune[r]; if (RV.fms_tune[r] && NAUX.dme_hold[r]) nav_dme_hold_toggle(r);   // the FMS tuning ends a DME HOLD
+                  tune_t[r] = RV.fms_tune[r] && !S.di.cdu_pwr[0] && !S.di.cdu_pwr[1] ? 3 : 0; }
     else if (k == 5) nav_mkr_test();
     else if (k == 6) nav_mkr_sense(!NAUX.mkr_hi);
   } else if (pg == PG_EXP_ADF) {
@@ -279,6 +281,7 @@ static void update() {
     lvs(lv_out[u][0], ru.pg); lvs(lv_out[u][1], ru.sel); lvs(lv_out[u][2], ru.brt); lvs(lv_out[u][3], ru.dim_t > 0 ? 1 : 0);
     // FMS auto tune: the FMS leaves a mark when it has set the receiver (fms_lnav.cpp appr_tune); AUTO shows for 2 s (the time
     // until the receiver confirms the frequency: estimate)
+    if (tune_t[u] > 0) { if (S.di.cdu_pwr[0] || S.di.cdu_pwr[1] || !RV.fms_tune[u]) tune_t[u] = 0; else if ((tune_t[u] -= dt()) <= 0) RV.fms_tune[u] = false; }
     lvs(lv_ftoff[u], RV.fms_tune[u] ? 0 : 1);
     if (lvg(lv_auto[u]) > 0.5) { lvs(lv_auto[u], 0); RV.auto_t[u] = 2; }
     if (RV.auto_t[u] > 0) RV.auto_t[u] = std::fmax(0, RV.auto_t[u] - dt());

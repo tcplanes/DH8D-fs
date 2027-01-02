@@ -1,7 +1,7 @@
 // dh8d-fs TCAS II: traffic from the core's SimConnect sweep (sim/cockpit2/tcas/targets/*, own aircraft at index 0), modes from the transponder
 // knob (STBY / ON / ALT = no TCAS, TA = TA only, TA/RA), sensitivity levels by altitude, modified-tau range test + vertical test for TA and RA,
 // RA sense selection (climb / descend, crossing, preventive), strengthening, reversal, CLEAR OF CONFLICT, low-altitude inhibits, MFD intruder
-// list (TCL) with the 10 NM range force, VSI green / red bands, self test (on the ground, 8 s, L:DH8D_TCAS_TEST from the ARCDU ATC page).
+// list (TCL), VSI green / red bands, self test (on the ground, 8 s, L:DH8D_TCAS_TEST from the ARCDU ATC page).
 // Inhibits: all RAs below 1100 ft AGL climbing / 900 ft descending (= the automatic TA ONLY mode, L:DH8D_TCAS_RA_INH), DESCEND below 1200 /
 // 1000 ft, INCREASE DESCENT below 1450 ft, every announcement below 600 / 400 ft, INCREASE CLIMB with gear down + flaps 15 or more or with
 // autofeather ARM, every climb RA with an engine out. The climbing / descending pairs are hysteresis latches.
@@ -17,7 +17,7 @@ TcasList TCL;
 
 static AV a_hdg_t{"PLANE HEADING DEGREES TRUE", "degrees", 0};
 static AV a_gear_t{"GEAR HANDLE POSITION", "bool", 0}, a_flaps_t{"FLAPS HANDLE INDEX", "number", 0};
-static int lv_test = -1, lv_pub[6], lv_tfail = -1;   // L:DH8D_FAIL_TCAS_FAIL = TCAS computer failed
+static int lv_test = -1, lv_pub[5], lv_tfail = -1;   // L:DH8D_FAIL_TCAS_FAIL = TCAS computer failed
 static double prev_test = 0, test_t = -1;
 static bool prev_tfail = false;
 struct Trk { double r = -1, rt = 0, rdot = 0; bool gnd = false; double vf = 1e9; int arr = 0; };   // gnd: seen as standing on the ground; vf, arr: vertical speed and arrow of the traffic symbol
@@ -38,8 +38,8 @@ static int lv_tst = -1, lv_tst_v[4][5], lv_shown = -1, lv_band = -1;
 
 static void init() {
   lv_test = lv("DH8D_TCAS_TEST"); lv_tfail = lv("DH8D_FAIL_TCAS_FAIL");
-  const char *pub[6] = {"DH8D_TCAS_TA", "DH8D_TCAS_RA", "DH8D_TCAS_RA_SENSE", "DH8D_TCAS_VS_LO", "DH8D_TCAS_VS_HI", "DH8D_TCAS_RANGE10"};
-  for (int i = 0; i < 6; i++) lv_pub[i] = lv(pub[i]);
+  const char *pub[5] = {"DH8D_TCAS_TA", "DH8D_TCAS_RA", "DH8D_TCAS_RA_SENSE", "DH8D_TCAS_VS_LO", "DH8D_TCAS_VS_HI"};
+  for (int i = 0; i < 5; i++) lv_pub[i] = lv(pub[i]);
   lv_rainh = lv("DH8D_TCAS_RA_INH");
   lv_tst = lv("DH8D_TEST_TCAS"); lv_shown = lv("DH8D_TCAS_SHOWN"); lv_band = lv("DH8D_TCAS_BAND");
   static const char *SUF[5] = {"R", "B", "DZ", "VS", "RDOT"};
@@ -212,11 +212,10 @@ static void update() {
   // TA aural once per new TA (inhibited below 600 / 400 ft AGL and on the ground; not during an RA)
   if (any_ta && !prev_ta && !ra_now && voice_en) aural(AU_TRAFFIC, 3);
   W2.tcas_ta = any_ta; W2.tcas_ra = ra_now;
-  W2.tcas_range10 = any_ta || ra_now;
   if (!ra_now) { W2.ra_vs_lo = W2.ra_vs_hi = 0; }
   prev_ta = any_ta; prev_ra = ra_now;
   lvs(lv_pub[0], W2.tcas_ta); lvs(lv_pub[1], W2.tcas_ra); lvs(lv_pub[2], W2.tcas_ra ? W2.ra_sense : 0);
-  lvs(lv_pub[3], W2.ra_vs_lo); lvs(lv_pub[4], W2.ra_vs_hi); lvs(lv_pub[5], W2.tcas_range10);
+  lvs(lv_pub[3], W2.ra_vs_lo); lvs(lv_pub[4], W2.ra_vs_hi);
   lvs(lv_rainh, ra_inh ? 1 : 0);
   lvs(lv_shown, TCL.n); lvs(lv_band, RV.tcas_vert);
 }

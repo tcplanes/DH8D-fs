@@ -14,7 +14,7 @@ void pages_register(const Page *p) {
   for (int i = 0; i < g_npages; i++) if (streq(g_pages[i]->name, p->name)) { g_pages[i] = p; return; }
   if (g_npages < 192) g_pages[g_npages++] = p;
 }
-// S/W 3000 page set (PAGES_3000): overlays the base set while SW_NEW()
+// S/W 3000 page set (PAGES_3000): drawn over the common set
 static const Page *g_p3000[128]; static int g_n3000 = 0;
 void pages_register_3000(const Page *p) {
   for (int i = 0; i < g_n3000; i++) if (streq(g_p3000[i]->name, p->name)) { g_p3000[i] = p; return; }
@@ -26,7 +26,7 @@ const Page *page_find_3000(const char *name) {
 }
 bool page_is_3000(const Page *p) { for (int i = 0; i < g_n3000; i++) if (g_p3000[i] == p) return true; return false; }
 const Page *page_find(const char *name) {
-  if (SW_NEW()) if (const Page *p = page_find_3000(name)) return p;
+  if (const Page *p = page_find_3000(name)) return p;
   for (int i = 0; i < g_npages; i++) if (streq(g_pages[i]->name, name)) return g_pages[i];
   return nullptr;
 }
@@ -53,11 +53,6 @@ void msg_add(const char *text, int lvl) {
   if (f.nmsgs == 4) { for (int j = 0; j < 3; j++) f.msgs[j] = f.msgs[j + 1]; f.nmsgs = 3; }
   f.msgs[f.nmsgs++] = m;   // seq ascending = arrival order (already sorted)
   dlog(1, "MSG %s", text);
-}
-bool msg_is_dl(const Msg &m) {
-  const char *x = m.text.c();
-  return starts(x, "DATALINK") || starts(x, "CPDLC") || std::strstr(x, "ACARS") || std::strstr(x, "TELEX") || std::strstr(x, "PDC") ||
-         std::strstr(x, "WX") || std::strstr(x, "ATIS");
 }
 int msg_new_count() { int n = 0; for (int i = 0; i < CUR->nmsgs; i++) if (CUR->msgs[i].new_) n++; return n; }
 // an entry that is not accepted: no text, the entered value flashes in its field, then the former value is back
@@ -204,15 +199,6 @@ bool leg_data(const Wpt *a, const Wpt *b, double *crs, double *dist) {
   *dist = gc_dist(a->lat, a->lon, b->lat, b->lon);
   return true;
 }
-static void sim_date(int *d, int *m, int *y) {
-  int doy = (int)sim("sim/time/local_date_days");   // 0-based day of the year
-  int yr = (int)sim("sim/time/local_date_year"); if (yr < 2000) yr = 2026;
-  static const int ML[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-  bool leap = (yr % 4 == 0 && yr % 100 != 0) || yr % 400 == 0;
-  int mo = 0; doy = doy < 0 ? 0 : doy;
-  while (mo < 11) { int l = ML[mo] + (mo == 1 && leap ? 1 : 0); if (doy < l) break; doy -= l; mo++; }
-  *d = doy + 1; *m = mo + 1; *y = yr;
-}
 
 const char *fpl_eta_txt(int k, int ti) {
   if (!ti || k < ti || !POS.valid || POS.gs < 50) return "--:--";
@@ -232,88 +218,6 @@ const char *fpl_eta_txt(int k, int ti) {
   return F("%02d:%02d", (int)std::floor(tsec / 3600), (int)lua_mod(std::floor(tsec / 60), 60));
 }
 
-// ---------------------------------------------------------------- ON/OFF DIM inset
-void dim_inset_build(View &v) {
-  for (int r = 2; r <= 11; r++) {
-    int c = 1;
-    while (c <= 24) {
-      if (v.cells[r][c].ch && v.cells[r][c].ch != ' ') {
-        int c2 = c;
-        while (c2 < 24 && v.cells[r][c2 + 1].ch && v.cells[r][c2 + 1].ch != ' ') c2++;
-        if (c2 >= 14) for (int k = c; k <= c2; k++) v.cells[r][k] = Cell();
-        c = c2 + 1;
-      } else c++;
-    }
-    for (int k = 15; k <= 24; k++) v.cells[r][k] = Cell();
-  }
-  PR(v, 3, "BRT"); PR(v, 5, "DIM");
-  LBR(v, 6, "BRIGHTNESS"); TR(v, 7, F("%d%%", (int)std::floor(get(CUR->u_brt) * 100 + 0.5)), C_G);
-  PR(v, 9, "CANCEL");
-  if (CTX.stby_armed) PRI(v, 11, "OFF"); else PR(v, 11, "OFF/STBY");
-  for (int r = 0; r < 12; r++) for (int c = 0; c < 25; c++) v.ov_cells[r][c] = Cell();
-  for (int r = 2; r <= 11; r++) for (int c = 15; c <= 24; c++) v.ov_cells[r][c] = v.cells[r][c];
-  v.overlay = true; v.ov_c0 = 13.75; v.ov_r0 = 1.3; v.ov_r1 = 11.98;
-}
-void dim_inset_lsk(int r) {
-  D b = CUR->u_brt;
-  if (r == 1) set(b, std::fmin(1, get(b) + 0.1));
-  else if (r == 2) set(b, std::fmax(0.1, get(b) - 0.1));
-  else if (r == 4) UI.dim_inset = false;
-  else if (r == 5) {
-    if (CTX.stby_armed) { UI.dim_inset = false; PWR.user_off = true; PWR.stby_z = POS.zulu; dlog(1, "FMS to standby"); }
-    else CTX.stby_armed = true;
-  }
-}
-
-// ---------------------------------------------------------------- INIT / STBY
-static int init_field(const char *id, int op, const char *, const char **) {
-  if (!streq(id, "accept")) return op == FE_HAS ? 0 : -1;
-  if (op == FE_HAS) return 1;
-  if (op == FE_PM) return -1;
-  PWR.accepted = true; UI.cur = ""; CTX.init_xfl = false; dlog(1, "INIT position accepted"); return 1;
-}
-static void init_build(View &v, int) {
-  v.title = "INIT";
-  if (!PWR.accepted) T(v, 1, 1, "POS", C_A);
-  int d, m, y; sim_date(&d, &m, &y);
-  LBR(v, 2, "DATE");
-  LB(v, 3, 1, "INITIAL POS"); TR(v, 3, F("%02d-%s-%02d", d, MON[m - 1], y % 100), C_A);
-  LB(v, 4, 1, "ID"); T(v, 4, 6, CTX.init_xfl ? "<XFILL>" : "<GPS>", C_G); LBR(v, 4, "UTC");
-  double la = POS.lat, lo = POS.lon;
-  T(v, 5, 1, la >= 0 ? "N" : "S", C_A); T(v, 5, 4, F("%02d %04.1f", (int)std::floor(std::fabs(la)), lua_mod(std::fabs(la), 1) * 60), C_A);
-  TR(v, 5, F("%s:%02d", hhmm(POS.zulu), (int)std::floor(lua_mod(POS.zulu, 60))), C_A);
-  T(v, 6, 1, lo >= 0 ? "E" : "W", C_A); T(v, 6, 3, F("%03d %04.1f", (int)std::floor(std::fabs(lo)), lua_mod(std::fabs(lo), 1) * 60), C_A);
-  T(v, 7, 1, "STANDARD/EXTENDED", C_G);
-  LB(v, 8, 1, "NAV DATABASE EXPIRES");
-  // NAVDB.eff "... - DD/MON/YYYY" -> "DD-MON-YYYY", else AIRAC <cycle>
-  char exp[32]; exp[0] = 0;
-  const char *e = navdb::eff();
-  const char *dash = e ? std::strrchr(e, '-') : nullptr;
-  const char *src = dash ? dash + 1 : e;
-  if (src) { while (*src == ' ') src++; int i = 0; for (; src[i] && i < 31; i++) exp[i] = src[i] == '/' ? '-' : src[i]; exp[i] = 0; }
-  if (!std::strchr(exp, '-')) std::snprintf(exp, sizeof exp, "AIRAC %s", navdb::cycle());
-  T(v, 9, 1, exp, C_G);
-  if (xfill_avail("INIT")) PR(v, 7, "XFILL");
-  if (xfill_avail("MSTR")) PR(v, 9, "MSTR XFILL");
-  if (!PWR.accepted) FLD(v, 11, 1, F("%cACCEPT", ARR_L), C_W, "accept");
-  LB(v, 11, 9, "FMC VER"); TR(v, 11, "2000", C_G);
-  if (!PWR.accepted && !has_cur()) UI.cur = "accept";
-}
-static void init_lsk(char s, int r, int) {
-  if (s == 'L' && r == 5 && !PWR.accepted) init_field("accept", FE_ENTER, "", nullptr);
-  else if (s == 'R' && r == 3 && xfill_avail("INIT")) fms_xfill("INIT");
-  else if (s == 'R' && r == 4 && xfill_avail("MSTR")) fms_xfill("MSTR");
-}
-static void stby_build(View &v, int) {
-  bool pf = PWR.resume_kind == "POWER";
-  v.title = pf ? "POWER FAIL" : "STANDBY RESUME"; v.title_col = C_A; v.nopage = true;
-  LB(v, 3, 2, "POS"); T(v, 3, 6, latlon_txt(POS.lat, POS.lon), C_G);
-  LB(v, 5, 2, "UTC"); T(v, 5, 6, hhmm(POS.zulu), C_G);
-  LB(v, 6, 2, "DURATION"); T(v, 6, 12, hplus(nz(PWR.off_time) / 60), C_G);
-  if (!pf) { TC(v, 8, "CHECK FPL DATA AND", C_A); TC(v, 9, "CONFIRM WEIGHTS", C_A); }
-  T(v, 10, 1, "** PRESS ANY MODE KEY **", C_C, true); T(v, 11, 1, "**    TO CONTINUE     **", C_C, true);
-}
-
 // ---------------------------------------------------------------- NAV
 const char *nav_status(int *col) {
   if (LN.mode == "HOLD") { *col = C_M; return "HOLDING"; }
@@ -328,7 +232,6 @@ const char *nav_status(int *col) {
 }
 void nav_top(View &v, bool nxmode, bool notimes) {
   double gs = POS.gs > 60 ? POS.gs : 60;
-  const bool sm = SW_NEW();   // leg rows small, as on the S/W 3000 NAV page
   Wpt fw; const Wpt *f = nullptr;
   if (LN.has_fr_pt) { fw.id = LN.fr_pt.id; fw.lat = LN.fr_pt.lat; fw.lon = LN.fr_pt.lon; f = &fw; }
   else if (LN.fr_it) f = &itp(LN.fr_it)->w;
@@ -342,9 +245,9 @@ void nav_top(View &v, bool nxmode, bool notimes) {
   const char *to_lbl = (toi && !LN.has_fr_pt && !toi->proc.empty()) ? leg_label(toi, DEGS) : nullptr;
   bool to_flt = is_floating(toi);
   if (to && !nxmode) {
-    if (to_lbl) T(v, 4, 2, to_lbl, C_M, sm);
-    else { T(v, 4, 2, crs_deg(LN.dtk), C_M, sm); TR(v, 4, F("%sNM", fmt_dist(LN.dist_to)), C_M, sm, 12); }
-    if (!notimes && !to_flt) T(v, 4, 15, hplus(LN.ete), C_M, sm);
+    if (to_lbl) T(v, 4, 2, to_lbl, C_M, true);
+    else { T(v, 4, 2, crs_deg(LN.dtk), C_M, true); TR(v, 4, F("%sNM", fmt_dist(LN.dist_to)), C_M, true, 12); }
+    if (!notimes && !to_flt) T(v, 4, 15, hplus(LN.ete), C_M, true);
   }
   T(v, 5, 1, "TO", c_lab()); FLD(v, 5, 4, to ? to->id.c() : "-----", C_M, "to", 7);
   if (!nxmode && !notimes && !to_flt) T(v, 5, 14, to ? hhmm(POS.zulu + LN.ete * 60) : "--:--", C_M);
@@ -354,12 +257,12 @@ void nav_top(View &v, bool nxmode, bool notimes) {
     const Item &N = IT(j);
     double c = 0, d = 0; leg_data(to, nx, &c, &d);
     const char *nx_lbl = !N.proc.empty() ? leg_label(&N, DEGS) : nullptr;
-    if (nx_lbl) T(v, 6, 2, nx_lbl, C_G, sm);
-    else { T(v, 6, 2, crs_deg(c), C_G, sm); TR(v, 6, F("%sNM", fmt_dist(d)), C_G, sm, 12); }
+    if (nx_lbl) T(v, 6, 2, nx_lbl, C_G, true);
+    else { T(v, 6, 2, crs_deg(c), C_G, true); TR(v, 6, F("%sNM", fmt_dist(d)), C_G, true, 12); }
     T(v, 7, 1, "NX", c_lab()); T(v, 7, 4, nx->id.c(), C_G);
     if (is_floating(&N) || to_flt) { if (!N.nav_id.empty()) T(v, 7, 14, N.nav_id.c(), C_G); }
     else if (!notimes) {
-      T(v, 6, 15, hplus(d / gs * 60), C_G, sm);
+      T(v, 6, 15, hplus(d / gs * 60), C_G, true);
       if (FPL.arr.app.empty()) T(v, 7, 14, hhmm(POS.zulu + (LN.ete + d / gs * 60) * 60), C_G);
     }
   } else { T(v, 7, 1, "NX", c_lab()); T(v, 7, 4, "-----", C_G); }
@@ -380,15 +283,6 @@ void nav_bottom(View &v, bool no_row11) {
     T(v, 11, 16, "TKE", c_lab()); TR(v, 11, F("%s %03d", tke >= 0 ? "R" : "L", (int)std::floor(std::fabs(tke) + 0.5)), C_G);
   }
 }
-static void nav_nx_list(View &v) {
-  int ti = to_index(), n = 0;
-  for (int k = ti + 1; k <= FPL.n; k++) {
-    const Item &it = IT(k);
-    if (it.t != IT_WPT) continue;
-    if (++n > 9) break;
-    T(v, n + 1, 14, num2(k), C_W); T(v, n + 1, 17, sub_s(it.w.id.c(), 1, 8), C_G);
-  }
-}
 static void cb_dto_new_nx(const Wpt &w) { lnav_dto_new(w, 0); CTX.want_nx = !next_wpt(to_index()); CTX.after_wi = "NAV"; }
 static int nav_fields(const char *id, int op, const char *b, const char **err) {
   bool fr = streq(id, "fr"), to = streq(id, "to"), nx = streq(id, "nx");
@@ -399,7 +293,7 @@ static int nav_fields(const char *id, int op, const char *b, const char **err) {
     if (isnil(n) || n < 1 || n > FPL.n || IT((int)n).t != IT_WPT) { *err = "INVALID ENTRY"; return 0; }
     int j = next_wpt((int)n);
     if (!j) { *err = "NO TO WPT"; return 0; }
-    lnav_set_leg_item(IT((int)n).uid, IT(j).uid, "relink FR"); LN.mode = "FPL";
+    lnav_set_leg_item(IT((int)n).uid, IT(j).uid, "relink FR"); LN.mode = "FPL"; LN.has_pvor = false; lnav_man_leg();
     UI.cur = "to";
     return 1;
   }
@@ -410,7 +304,7 @@ static int nav_fields(const char *id, int op, const char *b, const char **err) {
       int pk = prev_wpt_index((int)n);
       if (pk) lnav_set_leg_item(IT(pk).uid, IT((int)n).uid, "relink TO");
       else { Pt p; p.id = "*PPOS*"; p.lat = POS.lat; p.lon = POS.lon; lnav_set_leg_pt(&p, IT((int)n).uid, "relink TO"); }
-      LN.mode = "FPL";
+      LN.mode = "FPL"; LN.has_pvor = false; lnav_man_leg();
       return 1;
     }
     ask_wpt(b, pos_wpt(), cb_dto_new_nx);
@@ -420,57 +314,8 @@ static int nav_fields(const char *id, int op, const char *b, const char **err) {
   int k = to_index();
   if (isnil(n) || !k || n <= k || n > FPL.n || IT((int)n).t != IT_WPT) { *err = "INVALID ENTRY"; return 0; }
   if (n > k + 1) fpl_delete_range(k + 1, (int)n - 1);
-  fpl_changed(F("NX linked: lines %d-%d removed", k + 1, (int)n - 1));
+  fpl_changed(F("NX linked: lines %d-%d removed", k + 1, (int)n - 1)); lnav_man_leg();
   return 1;
-}
-static int nav_n() { return 2; }
-static void nav_build(View &v, int sub) {
-  v.title = "NAV";
-  if (CTX.want_nx) { CTX.want_nx = false; UI.cur = "nx"; UI.buf = ""; }
-  if (sub == 1) {
-    bool nxm = cur_is("nx");
-    nav_top(v, nxm);
-    if (nxm) { nav_nx_list(v); PR(v, 11, "RETURN"); return; }
-    V_line(v, 19, 1.25, 19, 7.05, C_O); V_line(v, 0, 7.05, 24, 7.05, C_O);
-    PR(v, 3, "HDG"); PR(v, 5, "MNVR");
-    if (LN.appr == 2) { v.title = "NAV APPR"; PR(v, 7, "MISSD APPR"); }
-    else if (LN.appr == 1) PR(v, 7, "ACT APPR");
-    else if (appr_tune_due()) PR(v, 7, "TUNE APPR");
-    else if (!FPL.arr.app.empty() && appr_type_ok()) { if (lnav_appr_avail()) PR(v, 7, "ARM APPR"); else TR(v, 7, "ARM APPR", C_G, true); }
-    int sc = 0; const char *st = nav_status(&sc);
-    if (st) TC(v, 8, st, sc, true);
-    nav_bottom(v);
-  } else {
-    bool gps = POS.valid && !SETTINGS.gps_desel;
-    LB(v, 2, 1, "FMS1 POS"); PL(v, 3, sub_s(latlon_txt(POS.lat, POS.lon), 1, 21), C_G);
-    T(v, 5, 1, F("FMS1 Q: %02d", gps ? 1 : 12), C_G);
-    T(v, 6, 1, gps ? "GPS" : "DR", C_G, true);
-    PR(v, 7, "UPDATE SENS"); PR(v, 9, "SENSORS");
-    PL(v, 11, "HOLD POS"); PR(v, 11, "RETURN");
-  }
-}
-static void nav_lsk(char s, int r, int sub) {
-  if (sub == 2) {
-    if (s == 'L' && r == 1) { CTX.g[0] = 0; goto_page("DEFPOS"); }
-    else if (s == 'L' && r == 5) goto_page("HOLDPOS");
-    else if (s == 'R' && r == 3) flash("SENSORS UPDATED");
-    else if (s == 'R' && r == 4) goto_page("DATA", 3);
-    else if (s == 'R' && r == 5) UI.sub = 1;
-    return;
-  }
-  if (cur_is("nx")) { if (s == 'L' && r == 3) set_cursor("nx"); else if (s == 'R' && r == 5) UI.cur = ""; return; }
-  if (s == 'R' && r == 3) {
-    if (LN.appr == 2) { const char *e = nullptr; if (!lnav_missed_appr(&e)) flash(e ? e : "INVALID"); }
-    else if (LN.appr == 1) { if (lnav_act_appr()) goto_page("HDGPG"); }
-    else if (appr_tune_due()) { if (!appr_tune("TUNE APPR")) flash("ARCDU NOT IN FMS MODE"); }
-    else if (!FPL.arr.app.empty()) { if (!lnav_arm_appr()) flash("APPR NOT AVAILABLE"); }
-    return;
-  }
-  if (s == 'L' && r == 1) set_cursor("fr");
-  else if (s == 'L' && r == 2) set_cursor("to");
-  else if (s == 'L' && r == 3 && LN.to_it) set_cursor("nx");
-  else if (s == 'R' && r == 1) goto_page("HDGPG");
-  else if (s == 'R' && r == 2) goto_page("MNVR");
 }
 
 // ---------------------------------------------------------------- NAV HEADING
@@ -546,7 +391,7 @@ static void mnvr_build(View &v, int) {
     PL(v, 7, "DISARM HOLD");
   } else if (h && h->armed) PL(v, 7, "DISARM HOLD");
   if (!(h && h->active) && LN.appr != 2) PL(v, 11, "HOLD AT PPOS");
-  PR(v, 3, "HDG "); PR(v, 5, LN.mode == "PVOR" ? "CNCL PVOR" : "PVOR "); PR(v, 7, "SXTK "); PR(v, 11, "RETURN");
+  PR(v, 3, "HDG "); PR(v, 5, "PVOR "); PR(v, 7, "SXTK "); PR(v, 11, "RETURN");
 }
 static void mnvr_lsk(char s, int r, int) {
   Hold *h = LN.has_hold ? &LN.hold : nullptr;
@@ -562,7 +407,7 @@ static void mnvr_lsk(char s, int r, int) {
     if (!POS.valid) { flash("NO POSITION"); return; }
     hold_ppos(); goto_page("HOLD");
   } else if (s == 'R' && r == 1) goto_page("HDGPG");
-  else if (s == 'R' && r == 2) { if (LN.mode == "PVOR") lnav_cancel_pvor(); else goto_page("PVOR"); }
+  else if (s == 'R' && r == 2) goto_page("PVOR");
   else if (s == 'R' && r == 3) goto_page("SXTK");
   else if (s == 'R' && r == 5) goto_page("NAV");
 }
@@ -713,7 +558,7 @@ static void hold_lsk(char s, int r, int sub) {
       int itk = 0; int ti = to_index(); if (!ti) ti = 1;
       for (int k = ti; k <= FPL.n; k++) if (IT(k).t == IT_WPT && IT(k).w.id == h->fix.id) { itk = k; break; }
       Hold hc = *h;
-      if (itk) lnav_dto(IT(itk).uid, 0); else lnav_dto_new(hc.fix, 0);
+      if (itk) lnav_dto_crew(IT(itk).uid, 0); else lnav_dto_new(hc.fix, 0);
       LN.hold = hc; LN.has_hold = true; CTX.hd_ln = true;
       hold_item_insert(LN.hold); goto_page("NAV");
     } else {
@@ -754,13 +599,11 @@ static void pvor_build(View &v, int) {
   LBR(v, 6, "RADIAL", 19);
   T(v, 7, 12, "INBOUND", C_W, true); FLD(v, 7, 1, (inbound == 1 && has(crs)) ? crs_deg(norm360(crs + 180)) : dash, C_G, "in", 4, true);
   T(v, 9, 12, "OUTBOUND", C_W, true); FLD(v, 9, 1, (inbound == 0 && has(crs)) ? crs_deg(crs) : dash, C_G, "out", 4, true);
-  if (LN.mode == "PVOR") PL(v, 11, "CNCL PVOR");
   PR(v, 11, "RETURN");
 }
 static void pvor_lsk(char s, int r, int) {
   static const char *F4[4] = {"w", "dt", "in", "out"};
   if (s == 'R' && r <= 4) set_cursor(F4[r - 1]);
-  else if (s == 'L' && r == 5) lnav_cancel_pvor();
   else if (s == 'R' && r == 5) goto_page("MNVR");
 }
 static void cb_pv(const Wpt &w) { CTX.has_pv = true; CTX.pv_w = w; }
@@ -853,9 +696,9 @@ static int dto_fields(const char *id, int op, const char *b, const char **err) {
   char dir = dto_dirc();
   if (has(n)) {
     if (n < 1 || n > FPL.n || IT((int)n).t != IT_WPT) { *err = "INVALID ENTRY"; return 0; }
-    lnav_dto(IT((int)n).uid, dir); goto_page("NAV"); return 1;
+    lnav_dto_crew(IT((int)n).uid, dir); goto_page("NAV"); return 1;
   }
-  if (const int k = dto_find(b)) { lnav_dto(IT(k).uid, dir); goto_page("NAV"); return 1; }
+  if (const int k = dto_find(b)) { lnav_dto_crew(IT(k).uid, dir); goto_page("NAV"); return 1; }
   ask_wpt(b, pos_wpt(), cb_dto_off);
   return 1;
 }
@@ -1219,9 +1062,7 @@ static int fplmenu_fields(const char *id, int op, const char *b, const char **er
 }
 
 // ---------------------------------------------------------------- page table (part 1)
-static const Page P_INIT = {"INIT", nullptr, init_build, init_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, init_field};
-static const Page P_STBY = {"STBY", nullptr, stby_build, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-static const Page P_NAV = {"NAV", nav_n, nav_build, nav_lsk, nullptr, "NAVDISP", nullptr, nullptr, nullptr, nullptr, nullptr, nav_fields};
+static const Page P_NAV = {"NAV", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nav_fields};
 static const Page P_HDG = {"HDGPG", nullptr, hdg_build, hdg_lsk, hdg_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, hdg_fields};
 static const Page P_MNVR = {"MNVR", nullptr, mnvr_build, mnvr_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 static const Page P_HOLDFIX = {"HOLDFIX", holdfix_n, holdfix_build, holdfix_lsk, holdfix_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, holdfix_fields};
@@ -1235,7 +1076,7 @@ static const Page P_FPLCLR = {"FPLCLR", fplclr_n, fplclr_build, nullptr, nullptr
 static const Page P_FPLSUM = {"FPLSUM", nullptr, fplsum_build, nullptr, nullptr, nullptr, nullptr, fplsum_prevnext, nullptr, nullptr, nullptr, nullptr};
 static const Page P_FPLMENU = {"FPLMENU", two, fplmenu_build, fplmenu_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, fplmenu_fields};
 void pages_register_1() {
-  const Page *L[] = {&P_INIT, &P_STBY, &P_NAV, &P_HDG, &P_MNVR, &P_HOLDFIX, &P_HOLD, &P_PVOR, &P_SXTK, &P_DTO, &P_FPL, &P_FPLCOMP, &P_FPLCLR, &P_FPLSUM, &P_FPLMENU};
+  const Page *L[] = {&P_NAV, &P_HDG, &P_MNVR, &P_HOLDFIX, &P_HOLD, &P_PVOR, &P_SXTK, &P_DTO, &P_FPL, &P_FPLCOMP, &P_FPLCLR, &P_FPLSUM, &P_FPLMENU};
   for (auto p : L) pages_register(p);
 }
 
@@ -1329,7 +1170,7 @@ static void press_key(const char *key) {
   char side = 0; int row = 0;
   if (starts(key, "lsk_") && (key[4] == 'l' || key[4] == 'r') && key[5] >= '0' && key[5] <= '9' && !key[6]) { side = key[4]; row = key[5] - '0'; }
   if (UI.dim_inset) {
-    if (side == 'r') { sw_dim_lsk(row); return; }
+    if (side == 'r') { s2_dim_lsk(row); return; }
     UI.dim_inset = false;
     if (streq(key, "pwr_dim")) return;
   }

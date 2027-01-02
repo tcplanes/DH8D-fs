@@ -114,7 +114,7 @@ void page_eng() {
     if (PW.fadec_fail[i]) say(3, "Engine %d FADEC FAIL: both channels lost, the engine is shut down.", i + 1);
     else if (PW.c_fadec[i]) say(2, "Engine %d FADEC caution: a FADEC channel or the ECU has failed.", i + 1);
     if (PW.lim_itt[i] || PW.lim_nh[i]) say(2, "Engine %d: the FADEC is holding torque below the schedule to protect %s.", i + 1, PW.lim_itt[i] ? "ITT" : "NH");
-    if (PW.uptrim[i]) say(2, "Engine %d UPTRIM: the other engine failed with autofeather armed, this one goes to the MTOP torque.", i + 1);
+    if (PW.uptrim[i]) say(2, "Engine %d UPTRIM: the other engine lost its torque or its propeller speed, this one goes to the MTOP torque.", i + 1);
     if (PW.c_eng_hot[i]) say(3, "Engine %d ITT is above its limit for the current rating.", i + 1);
     if (PW.starter_exc[i]) say(2, "Engine %d starter cranking limit not respected: rest the starter.", i + 1);
   }
@@ -175,7 +175,7 @@ void page_prop() {
   T(44, y + 30, "AUTOFEATHER", 18, K.lime, ui::L, true);
   const bool trig = PW.af_trig[0] || PW.af_trig[1];
   const bool dly = PW.af_low_t[0] > 0 || PW.af_low_t[1] > 0;
-  const char *nodes[4] = {"SELECT", "ARM (both TQ > 50 %)", trig ? (PW.af_trig[0] ? "ENG 1 TQ lost" : "ENG 2 TQ lost") : dly ? "TQ < 25 %: 3 s DELAY" : "TRIGGER (TQ < 25 %, 3 s)", "FEATHER + UPTRIM"};
+  const char *nodes[4] = {"SELECT", "ARM (both TQ > 50 %)", trig ? (PW.af_trig[0] ? "ENG 1 TQ / NP lost" : "ENG 2 TQ / NP lost") : dly ? "TQ / NP LOW: 3 s DELAY" : "TQ < 25 % / NP < 80 %", "FEATHER + UPTRIM"};
   const bool act[4] = {PW.af_select, PW.af_arm || trig, trig || dly, trig};
   for (int k = 0; k < 4; k++) {
     const float nx = 60 + k * 250;
@@ -184,7 +184,7 @@ void page_prop() {
   }
   static const char *const tst[5] = {"", "TEST in progress", "TEST passed", "TEST aborted", "TEST FAILED"};
   if (PW.af_test) T(60, y + 152, fm("Ground test: %s", tst[PW.af_test < 5 ? PW.af_test : 0]), 17, PW.af_test >= 3 ? K.amber : K.green, ui::L, true);
-  T(60, y + 180, "One autofeather per arming. The failed side feathers and its FADEC idles; at the same time the live engine uptrims to MTOP.", 15, K.dim);
+  T(60, y + 180, "One autofeather per arming, none if both torques are low. The failed side feathers, its FADEC idles; the live engine uptrims to MTOP.", 15, K.dim);
   if (PW.rdc_np_msg) chip(820, y + 140, "REDUCED NP LANDING", K.cyan, true, 15);
 
   key("NP 1 / 2", fm("%.0f / %.0f rpm", step10(e.np[0]), step10(e.np[1])), K.txt);
@@ -199,8 +199,8 @@ void page_prop() {
     if (PW.pec_fault[i] && (S.el.v_l_ess > 18 || S.el.v_r_ess > 18)) say(2, "#%d PEC caution: the propeller electronic control has failed, pitch is held, synchrophasing and beta indication are lost.", i + 1);
     if (PW.alt_fthr[i]) say(2, "Alternate feather selected on propeller %d: the feather solenoid is driven directly.", i + 1);
   }
-  if (dly) say(2, "Engine %d torque below 25 %%: the autofeather triggers after 3 s unless the torque recovers or the power levers come back.", PW.af_low_t[0] > 0 ? 1 : 2);
-  else if (PW.af_arm) say(1, "Autofeather armed (A/F ARM on the ED): if either torque stays below 25 %% for 3 s that propeller feathers by itself and the other engine uptrims.");
+  if (dly) say(2, "Engine %d torque below 25 %% or propeller below 80 %%: the autofeather triggers after 3 s unless it recovers or the power levers come back.", PW.af_low_t[0] > 0 ? 1 : 2);
+  else if (PW.af_arm) say(1, "Autofeather armed (A/F ARM on the ED): if the torque of one engine stays below 25 %% or its propeller below 80 %% for 3 s, that propeller feathers by itself and the other engine uptrims.");
   else if (PW.af_select) say(0, "Autofeather selected (SELECT lit on the PROPELLER CONTROL panel, A/F SELECT on the ED); it arms once both torques pass 50 %% at take-off power.");
   if (trig) say(2, "Autofeather has triggered on engine %d: propeller feathered, live engine uptrimmed.", PW.af_trig[0] ? 1 : 2);
 }

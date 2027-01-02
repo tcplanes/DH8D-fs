@@ -12,8 +12,8 @@ enum {
   ORD_TAWS = 92,      // (taws.cpp links before tcas.cpp: independent, no shared state)
   ORD_NVU = 94,       // ABSU (INST 96) reads NVU outputs of the same frame
   ORD_RADAR = 97,     // after INST 96 (absu, misc_lamps, water_panel) and ANIM vent 95
-  ORD_GNS = 98,
-  ORD_KAV = 98,
+  ORD_FMSB = 98,
+  ORD_ASEL = 98,
   ORD_FMS1 = 98,
   ORD_RADAR_TEST = 99, // after fms1 (with INST misc_fails 99: independent)
 };

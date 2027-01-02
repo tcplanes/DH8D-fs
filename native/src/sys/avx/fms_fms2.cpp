@@ -96,7 +96,7 @@ void fms_relabel(View &v) {
   if (v.overlay) relabel_cells(v.ov_cells);
   if (!v.title.empty()) { Str<32> t = fms_label(v.title.c()); v.title = t.c(); }
 }
-bool fms_indep_mark() { return FMS2_ON && SW_NEW() && SETTINGS.dual_sync && !PAIR.sync; }
+bool fms_indep_mark() { return FMS2_ON && SETTINGS.dual_sync && !PAIR.sync; }
 
 // ---------------------------------------------------------------- copying data between the FMSs
 enum { P_FPL = 1, P_LN = 2, P_VN = 4, P_FUELD = 8, P_TCOMP = 16, P_POSBIAS = 32 };
@@ -139,10 +139,10 @@ static void xfill_fpl(int from) {
   if (!LN.to_it && FPL.n > 1) lnav_autolink("crossfill");
 }
 
-bool fms_sync_cfg() { return FMS2_ON && SW_NEW() && SETTINGS.dual_sync; }
+bool fms_sync_cfg() { return FMS2_ON && SETTINGS.dual_sync; }
 void fms_sync_option(bool on) {   // CDU CONFIG page, tablet Settings > Customisation > Avionics; both plans stay as they are when it goes off
-  if (SETTINGS.dual_sync == on && SETTINGS.dual_set == 2) return;
-  SETTINGS.dual_sync = on; SETTINGS.dual_set = 2; PAIR.sync = false; PAIR.indep = false;
+  if (SETTINGS.dual_sync == on && SETTINGS.dual_set == SET_MARK) return;
+  SETTINGS.dual_sync = on; SETTINGS.dual_set = SET_MARK; PAIR.sync = false; PAIR.indep = false;
   save_request(); dlog(1, "dual FMS: %s", on ? "SYNC" : "independent (XFILL)");
 }
 static bool o_up(const Fms &o) { return o.pwr.on && o.pwr.boot_t >= 3; }
@@ -241,7 +241,7 @@ void fms_select_indep() { PAIR.sync = false; PAIR.indep = true; dlog(1, "FMS ind
 void fms_press(int id, const char *name) {
   FmsWith w(id);
   if (CTX.xfr_has) return;   // crossfill in progress: keys locked
-  bool synced = FMS2_ON && SW_NEW() && PAIR.sync;
+  bool synced = FMS2_ON && PAIR.sync;
   unsigned s0 = synced ? sync_sig() : 0;
   press(name);
   if (synced && PAIR.sync && sync_sig() != s0) fms_copy(id, id == 1 ? 2 : 1, SYNC_PARTS);
@@ -307,23 +307,6 @@ void fms_pair_tick(double dt) {
   }
   if (PAIR.sync) plan_follow(dt);
 }
-
-// software version change: the other FMS restarts with the same version
-static S8 sw_seen[2];
-void fms_sw_check(bool had_load) {
-  const char *v = sw_ver();
-  S8 &s = sw_seen[FMS_ID - 1];
-  if (s.empty()) { s = v; return; }
-  if (s == v) return;
-  s = v;
-  if (had_load) return;
-  PWR.swl = false;
-  sw_reset_all();
-  if (PWR.on) PWR.boot_t = -FMC_BUS_DELAY;
-  dlog(1, "FMS%d restarted for S/W %s", FMS_ID, v);
-}
-// a page of the other set may be gone after a version change
-void fms_page_check() { if (!page_find(UI.page.c())) { UI.page = "INIT"; UI.sub = 1; UI.cur = ""; } }
 
 // the datalink is one unit shared by both FMSs: alerts go to both CDUs
 void dl_msg_all(const char *text, int lvl) {
@@ -407,13 +390,6 @@ void fms2_save_tick(double dt) {
   if (s2_pending > 0) { s2_pending -= dt; if (s2_pending <= 0) fms2_save_now(); }
 }
 
-static const Page *g_fpl_base = nullptr;
-static Page g_fpl_x;
-static void fplx_build(View &v, int sub) { g_fpl_base->build(v, sub); if (!SW_NEW() && FPL.n == 0 && xfill_avail("FPL")) PR(v, 11, "XFILL"); }
-static void fplx_lsk(char s, int r, int sub) {
-  if (!SW_NEW() && FPL.n == 0 && s == 'R' && r == 5 && xfill_avail("FPL")) { fms_xfill("FPL"); return; }
-  g_fpl_base->lsk(s, r, sub);
-}
 static const int LSKROW[6] = {0, 3, 5, 7, 9, 11};
 static const char *xdesc(const char *k) {
   if (streq(k, "MSTR")) return "INIT+FPL+FUEL"; if (streq(k, "INIT")) return "INITIALIZATION";
@@ -442,9 +418,6 @@ static void xfill_lsk(char s, int r, int) {
 }
 static const Page P_XFILL = {"XFILL", nullptr, xfill_build, xfill_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 void fms2_register() {
-  if (const Page *p = page_find_base("FPL")) {
-    if (p->build && p->lsk) { g_fpl_base = p; g_fpl_x = *p; g_fpl_x.build = fplx_build; g_fpl_x.lsk = fplx_lsk; pages_register(&g_fpl_x); }
-  }
   pages_register(&P_XFILL);
 }
 

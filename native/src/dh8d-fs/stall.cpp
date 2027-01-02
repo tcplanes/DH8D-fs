@@ -3,6 +3,7 @@
 #include "dh8d.h"
 #include "pwr.h"
 #include "sys.h"
+#include "walk.h"
 
 namespace dh8d {
 // remembered between frames and stored with a state (end of the file)
@@ -71,7 +72,7 @@ static void update() {
     if (lv_vice[i] < 0) lv_vice[i] = lv(i ? "DH8D_AOA2_ICE" : "DH8D_AOA1_ICE");
     const double vi = S.on_ground ? 0 : lvg(lv_vice[i]);
     static int lv_vst[2] = {-1, -1}; if (lv_vst[i] < 0) lv_vst[i] = lv(i ? "DH8D_FAIL_AOA_VANE2" : "DH8D_FAIL_AOA_VANE1");   // = 1: the vane is jammed
-    if (vi < 0.9 && lvg(lv_vst[i]) < 0.5) vane_aoa[i] = lag(vane_aoa[i], aoa, 20 * std::fmax(0, vi - 0.3), t);
+    if (vi < 0.9 && lvg(lv_vst[i]) < 0.5 && !walk::vane(i)) vane_aoa[i] = lag(vane_aoa[i], aoa, 20 * std::fmax(0, vi - 0.3), t);
     static int lv_va[2] = {-1, -1}; if (lv_va[i] < 0) lv_va[i] = lv(i ? "DH8D_VANE2_AOA" : "DH8D_VANE1_AOA");   // test output, deg
     lvs(lv_va[i], std::round(vane_aoa[i] * 10) / 10);
   }

@@ -24,7 +24,7 @@ static int g_plan_k = 0;   // MFD.plan_k (1-based FPL index, 0 = nil)
 static struct PlanBlob { PlanBlob() { schook::blob_add("mfd_plan_k", &g_plan_k, (int)sizeof g_plan_k); } } g_plan_blob;
 
 int mfd_src_id() { return clicks::mfd_state().src == 2 ? 2 : 1; }
-bool mfd_fms_ok() { return PWR.on && POS.valid && !PWR.swl; }
+bool mfd_fms_ok() { return PWR.on && POS.valid; }
 
 // ---------------------------------------------------------------- azimuthal equidistant projection (aeqd)
 struct Aeqd { double lat0 = 1e9, lon0 = 1e9, s0 = 0, c0 = 1; };

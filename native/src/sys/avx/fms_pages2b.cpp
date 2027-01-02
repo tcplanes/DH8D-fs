@@ -58,7 +58,7 @@ static void fuel_build(View &v, int sub) {
   if (sub == 1) {
     LB(v, 2, 1, "BASIC WT"); T(v, 2, 10, fw_u(), C_C); LBR(v, 2, "ALTERNATE");
     FLD(v, 3, 1, wd(Fd.bow), C_G, "bow", 6); FLD(v, 3, 1, wd(Fd.alt_f), C_G, "altf", 5, true);
-    LB(v, 4, 1, "PAX("); FLD(v, 4, 5, lpad(F("%d", (int)Fd.pax), 3), C_G, "paxn", 3); LB(v, 4, 8, ")@"); T(v, 4, 10, F("%d", (int)fw_r(Fd.pax_wt)), SW_NEW() ? C_LA : C_W, !SW_NEW()); LBR(v, 4, "HOLD");
+    LB(v, 4, 1, "PAX("); FLD(v, 4, 5, lpad(F("%d", (int)Fd.pax), 3), C_G, "paxn", 3); LB(v, 4, 8, ")@"); T(v, 4, 10, F("%d", (int)fw_r(Fd.pax_wt)), C_LA, false); LBR(v, 4, "HOLD");
     FLD(v, 5, 1, wd(Fd.pax * Fd.pax_wt), C_G, "paxw", 5); FLD(v, 5, 1, wd(Fd.hold_f), C_G, "holdf", 5, true);
     LB(v, 6, 1, "CARGO"); LBR(v, 6, "EXTRA");
     FLD(v, 7, 1, wd(Fd.cargo), C_G, "cargo", 5); FLD(v, 7, 1, wd(Fd.extra), C_G, "extra", 5, true);
@@ -479,41 +479,6 @@ static int vwpt_fields(const char *id, int op, const char *b, const char **err) 
   UI.page = "VNAV"; UI.sub = i <= 4 ? 1 : 2; UI.cur = F("o%d", i); UI.buf = "";
   return 1;
 }
-static const int VTO_ROWS = 7;
-static int vto_count() { int n = vnav_list(VL), k = 0; for (int i = 0; i < n; i++) if (has(VL[i].alt) || has(VL[i].fill)) k++; return k; }
-static int vto_n() { int p = (vto_count() + VTO_ROWS - 1) / VTO_ROWS; return p < 1 ? 1 : p; }
-static void vto_open() { UI.cur = "n"; }
-static void vto_build(View &v, int sub) {
-  v.title = "VERTICAL";
-  LB(v, 2, 1, "V TO"); FLD(v, 3, 1, "", C_G, "n", 2);
-  int n = vnav_list(VL);
-  int r = 4, np = vto_n();
-  int sb = sub < 1 ? 1 : (sub > np ? np : sub);
-  int skip = (sb - 1) * VTO_ROWS;
-  for (int i = 1; i <= n; i++) {
-    const VEnt &e = VL[i - 1];
-    double a = has(e.alt) ? e.alt : e.fill;
-    if (has(a) && skip > 0) { skip--; a = NIL; }
-    if (has(a) && r <= 10) {
-      int k = fpl_index(e.it);
-      double d = k ? dist_along_to(k) : NIL;
-      T(v, r, 1, num2(i), C_W); T(v, r, 4, itp(e.it)->w.id.c(), C_G); T(v, r, 11, alt_txt(a), C_G);
-      if (has(d)) TR(v, r, vs_txt((a - POS.alt) / std::fmax((d + e.off) / std::fmax(POS.gs, 120) * 60, 0.01)), C_G);
-      r++;
-    }
-  }
-  LBR(v, 3, "VSR");
-  PR(v, 11, "RETURN");
-}
-static int vto_fields(const char *id, int op, const char *b, const char **err) {
-  if (!streq(id, "n")) return op == FE_HAS ? 0 : -1;
-  if (op == FE_HAS) return 1;
-  if (op == FE_PM) return -1;
-  double n = tonum(b); if (isnil(n)) { *err = "INVALID ENTRY"; return 0; }
-  const char *e = nullptr;
-  if (!vnav_vto((int)n, &e)) { *err = e; return 0; }
-  goto_page("VNAV", 1, true); return 1;
-}
 
 double tcomp_corr(double alt, double t0, double elev) {
   double h = alt - elev;
@@ -863,7 +828,6 @@ static const Page P_FUELOPT = {"FUELOPT", nullptr, fuelopt_build, fuelopt_lsk, n
 static const Page P_NAVDISP = {"NAVDISP", nullptr, navdisp_build, navdisp_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 static const Page P_VNAV = {"VNAV", two, vnav_build, vnav_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, vnav_fields};
 static const Page P_VWPT = {"VWPT", vwpt_n, vwpt_build, vback, vwpt_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, vwpt_fields};
-static const Page P_VTO = {"VTO", vto_n, vto_build, vback, vto_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, vto_fields};
 static const Page P_TEMPCOMP = {"TEMPCOMP", tempcomp_n, tempcomp_build, tempcomp_lsk, tempcomp_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, tempcomp_fields};
 static const Page P_HDGSRC = {"HDGSRC", nullptr, hdgsrc_build, hdgsrc_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 static const Page P_AFIS = {"AFISMENU", nullptr, afis_build, afis_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -873,7 +837,7 @@ static const Page P_SIGMET = {"SIGMET", nullptr, sigmet_build, sigmet_lsk, sigme
 static const Page P_WINDS = {"WINDSALOFT", nullptr, winds_build, winds_lsk, winds_open, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, winds_fields};
 
 void pages2_register_b() {
-  const Page *L[] = {&P_FUEL, &P_FUELTANK, &P_FUELOPT, &P_NAVDISP, &P_VNAV, &P_VWPT, &P_VTO, &P_TEMPCOMP, &P_HDGSRC, &P_AFIS, &P_TWXLIST, &P_TWX, &P_SIGMET, &P_WINDS};
+  const Page *L[] = {&P_FUEL, &P_FUELTANK, &P_FUELOPT, &P_NAVDISP, &P_VNAV, &P_VWPT, &P_TEMPCOMP, &P_HDGSRC, &P_AFIS, &P_TWXLIST, &P_TWX, &P_SIGMET, &P_WINDS};
   for (auto p : L) pages_register(p);
   static Page dto, dl, perf;
   if (const Page *p = page_find_base("DTO")) if (p->build != dto_build_new) { dto = *p; dto_build_old = p->build; dto.build = dto_build_new; pages_register(&dto); }

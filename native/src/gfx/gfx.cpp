@@ -95,6 +95,7 @@ bool tex_size(int img, int &w, int &h) {
 }
 
 // ---- TTF fonts -------------------------------------------------------------------------------------------------------
+// TTF vertical metrics: size = em size; NanoVG size = ascender - descender height (fontstash pixel height scale)
 static float em_scale(const unsigned char *d, size_t len) {
   auto u16 = [&](size_t o) -> int { return o + 2 <= len ? (d[o] << 8) | d[o + 1] : 0; };
   auto u32 = [&](size_t o) -> long { return o + 4 <= len ? ((long)d[o] << 24) | (d[o + 1] << 16) | (d[o + 2] << 8) | d[o + 3] : 0; };
@@ -207,7 +208,7 @@ void polyline(const float *p, int n, Col c, float lw, bool closed) {
   nvgBeginPath(gVg); nvgMoveTo(gVg, p[0], p[1]);
   for (int i = 1; i < n; i++) nvgLineTo(gVg, p[2 * i], p[2 * i + 1]);
   if (closed) nvgClosePath(gVg);
-  nvgLineJoin(gVg, NVG_BEVEL);
+  nvgLineJoin(gVg, NVG_BEVEL);   // drawWidePolyLine: segment quads, no miter spikes
   nvgStrokeWidth(gVg, lw); nvgStrokeColor(gVg, C(c)); nvgStroke(gVg);
 }
 void poly(const float *p, int n, Col c) {

@@ -1,5 +1,6 @@
 #include <cstdio>
 #include "sys.h"
+#include "walk.h"
 #include "keep.h"
 #include "cb.h"
 #include "warn.h"
@@ -373,7 +374,7 @@ static void update() {
       probe_ice[i] = c.pitot_on[i] ? std::fmax(0, probe_ice[i] - t / 20) : icing ? std::fmin(1, probe_ice[i] + t / 90) : probe_ice[i];
       lvs(lv_adc_ice[i], probe_ice[i]);
       const double shut = clamp((probe_ice[i] - 0.3) / 0.7, 0, 1);
-      SX.adc_ias[i] = S.ias * std::sqrt(1 - shut);
+      SX.adc_ias[i] = walk::pitot(i) ? 0 : S.ias * std::sqrt(1 - shut);
     }
     for (int i = 0; i < 2; i++) {
       vane_ice[i] = acs[i] && !cb_off(i ? CB_VANE2_HT : CB_VANE1_HT) ? std::fmax(0, vane_ice[i] - t / 20) : icing ? std::fmin(1, vane_ice[i] + t / 90) : vane_ice[i];

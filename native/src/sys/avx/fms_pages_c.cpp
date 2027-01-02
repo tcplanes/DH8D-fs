@@ -90,34 +90,6 @@ static int vnav_fields(const char *id, int op, const char *b, const char **err) 
   double a = it.alt.has() && has(it.alt.a1) ? it.alt.a1 : (has(VN.tgt_alt) ? VN.tgt_alt : POS.alt);
   vnav_set_manual(it.uid, a, 0); return 1;
 }
-static void vnavmenu_build(View &v, int) {
-  v.title = "VNAV MENU"; v.nopage = true;
-  LB(v, 2, 1, "TGT FPA"); FLD(v, 3, 1, F("%.1f%c", VN.fpa, DEG), C_G, "fpa", 4);
-  LB(v, 4, 1, "DEFAULT TGT V/S"); FLD(v, 5, 1, F("%g", SETTINGS.def_vs), C_G, "dvs", 5);
-  LB(v, 6, 1, "PATH MODE"); T(v, 7, 1, VN.use_vs ? "V/S" : "FPA", C_G);
-  PL(v, 9, VN.vto ? "VTO ON" : "VTO", VN.vto ? C_C : C_W);
-  PL(v, 11, "CNCL VNAV"); PR(v, 11, "RETURN");
-}
-static void vnavmenu_lsk(char s, int r, int) {
-  if (s == 'L' && r == 1) set_cursor("fpa");
-  else if (s == 'L' && r == 2) set_cursor("dvs");
-  else if (s == 'L' && r == 3) VN.use_vs = !VN.use_vs;
-  else if (s == 'L' && r == 4) VN.vto = !VN.vto;
-  else if (s == 'L' && r == 5) vnav_cancel(nullptr);
-  else if (s == 'R' && r == 5) goto_page("VNAV");
-}
-static int vnavmenu_fields(const char *id, int op, const char *b, const char **err) {
-  bool fpa = streq(id, "fpa"), dvs = streq(id, "dvs");
-  if (op == FE_HAS) return fpa || dvs;
-  if (op == FE_PM || !(fpa || dvs)) return -1;
-  double x = tonum(b);
-  if (fpa) {
-    if (isnil(x) || x < 1 || x > 6) { *err = "INVALID ENTRY"; return 0; }
-    VN.fpa = x; VN.use_vs = false; SETTINGS.def_fpa = x; save_request(); return 1;
-  }
-  if (isnil(x) || x < 500 || x > 6000) { *err = "INVALID ENTRY"; return 0; }
-  SETTINGS.def_vs = x; VN.tgt_vs = -x; save_request(); return 1;
-}
 
 // ---------------------------------------------------------------- PERF / FUEL
 static double wind_comp() { return POS.wind_spd * std::cos((POS.wind_dir - POS.trk) * D2R); }
@@ -148,10 +120,10 @@ static void perf_build(View &v, int) {
   LB(v, 3, 12, "TEMP"); TR(v, 3, F("ISA%+03d", (int)std::floor(POS.sat - (15 - 1.98 * POS.alt / 1000) + 0.5)), C_G);
   LB(v, 4, 1, "DIST"); TR(v, 4, has(PERF.dist_dest) ? dint(PERF.dist_dest) : "---", C_G, false, 9);
   LB(v, 5, 1, "ETE"); TR(v, 5, hplus(PERF.ete_dest), C_G, false, 9);
-  LB(v, 4, 12, "GND"); TR(v, 4, f1(nmkg_gnd()), C_G); T(v, 4, 25 - slen(fw_nm(true) + 4) - slen(f1(nmkg_gnd())), fw_nm(true) + 4, SW_NEW() ? C_LA : C_W);
-  LB(v, 5, 12, "AIR"); TR(v, 5, f1(nmkg_air()), C_G); T(v, 5, 25 - slen(fw_nm(false) + 4) - slen(f1(nmkg_air())), fw_nm(false) + 4, SW_NEW() ? C_LA : C_W);
+  LB(v, 4, 12, "GND"); TR(v, 4, f1(nmkg_gnd()), C_G); T(v, 4, 25 - slen(fw_nm(true) + 4) - slen(f1(nmkg_gnd())), fw_nm(true) + 4, C_LA);
+  LB(v, 5, 12, "AIR"); TR(v, 5, f1(nmkg_air()), C_G); T(v, 5, 25 - slen(fw_nm(false) + 4) - slen(f1(nmkg_air())), fw_nm(false) + 4, C_LA);
   LB(v, 6, 6, "ETA"); T(v, 6, 10, has(PERF.eta_dest) ? hhmm(PERF.eta_dest + FUELD.zulu_off * 3600) : "--:--", C_G); LB(v, 6, 16, "LCL");
-  TR(v, 8, dw(PERF.gw ? PERF.gw : POS.gw), C_G, false, 6); LB(v, 8, 8, "WT"); T(v, 8, 11, fw_u(), SW_NEW() ? C_LA : C_W); LB(v, 8, 16, "WT"); TR(v, 8, has(PERF.lw) ? dw(PERF.lw) : "-----", C_G);
+  TR(v, 8, dw(PERF.gw ? PERF.gw : POS.gw), C_G, false, 6); LB(v, 8, 8, "WT"); T(v, 8, 11, fw_u(), C_LA); LB(v, 8, 16, "WT"); TR(v, 8, has(PERF.lw) ? dw(PERF.lw) : "-----", C_G);
   perf_common(v);
 }
 static void perfmenu_build(View &v, int) {
@@ -277,24 +249,6 @@ static void routes_lsk(char s, int r, int sub) {
 }
 
 // ---------------------------------------------------------------- MESSAGE / LANDING / PWR DIM
-static void msg_close() { for (int i = 0; i < CUR->nmsgs; i++) CUR->msgs[i].new_ = false; }
-static void msg_build(View &v, int) {
-  v.title = "MESSAGE";
-  for (int i = 1; i <= 4; i++) {
-    if (i > CUR->nmsgs) break;
-    const Msg &m = CUR->msgs[i - 1];
-    int r = LSKROW[i];
-    int col = m.new_ ? C_Y : C_G;
-    T(v, r - 1, 1, hhmm(m.t), C_W, true);
-    if (msg_is_dl(m)) PL(v, r, sub_s(m.text.c(), 1, 22), col); else T(v, r, 1, sub_s(m.text.c(), 1, 24), col);
-  }
-  if (CUR->nmsgs == 0) T(v, 5, 1, "NO MESSAGES", C_C);
-  PR(v, 11, "RETURN");
-}
-static void msg_lsk(char s, int r, int) {
-  if (s == 'R' && r == 5) { msg_close(); go_back(); return; }
-  if (s == 'L' && r <= CUR->nmsgs && msg_is_dl(CUR->msgs[r - 1])) { msg_close(); goto_page("DLLOG"); }
-}
 static void landing_build(View &v, int sub) {
   v.title = "LANDING";
   if (sub == 1) {
@@ -668,47 +622,6 @@ static int wx_fields(const char *id, int op, const char *b, const char **err) {
   if (!is_alpha4(b)) { *err = "INVALID ENTRY"; return 0; }
   CTX.wx = b; CTX.wx_armed = 0; return 1;
 }
-static void cpdlc_build(View &v, int) {
-  v.title = "CPDLC"; v.nopage = true;
-  bool con = !DL.cpdlc.empty();
-  TC(v, 2, con ? F("CONNECTED %s", DL.cpdlc.c()) : DL.cpdlc_state.c(), con ? C_G : C_C, true);
-  LB(v, 2, 1, "ATC"); FLD(v, 3, 1, !CTX.atc.empty() ? CTX.atc.c() : (con ? DL.cpdlc.c() : "----"), C_G, "atc", 6);
-  PR(v, 3, con ? "LOGOFF" : "LOGON");
-  LB(v, 4, 1, "REQ ALT"); FLD(v, 5, 1, "-----", C_G, "ralt", 5);
-  LB(v, 6, 1, "REQ DIRECT"); FLD(v, 7, 1, "-----", C_G, "rdir", 7);
-  LB(v, 8, 1, "REQ SPEED"); FLD(v, 9, 1, "---", C_G, "rspd", 5);
-  LB(v, 10, 1, "FREE TEXT"); FLD(v, 11, 1, "-----", C_G, "free", 16);
-  PR(v, 11, "LOG");
-}
-static void cpdlc_lsk(char s, int r, int) {
-  static const char *F5[5] = {"atc", "ralt", "rdir", "rspd", "free"};
-  if (s == 'L') set_cursor(F5[r - 1]);
-  else if (r == 1) {
-    if (!DL.cpdlc.empty()) cpdlc_logoff();
-    else if (CTX.atc.empty()) flash("NO ATC CENTER");
-    else cpdlc_logon(CTX.atc.c());
-  } else if (r == 5) goto_page("DLLOG");
-}
-static int cpdlc_fields(const char *id, int op, const char *b, const char **err) {
-  int f = streq(id, "atc") ? 0 : streq(id, "ralt") ? 1 : streq(id, "rdir") ? 2 : streq(id, "rspd") ? 3 : streq(id, "free") ? 4 : -1;
-  if (op == FE_HAS) return f >= 0;
-  if (f < 0 || op == FE_PM) return -1;
-  switch (f) {
-    case 0: if (!alnum(b)) { *err = "INVALID ENTRY"; return 0; } CTX.atc = b; return 1;
-    case 1: {
-      double a = parse_alt(b); if (isnil(a)) { *err = "INVALID ENTRY"; return 0; }
-      cpdlc_downlink(F("REQUEST %s TO %s", a > POS.alt ? "CLIMB" : "DESCENT", fmt_alt(a, FPL.ta)), "Y", -1); return 1;
-    }
-    case 2: if (!alnum(b)) { *err = "INVALID ENTRY"; return 0; } cpdlc_downlink(F("REQUEST DIRECT TO %s", b), "Y", -1); return 1;
-    case 3: {
-      // ^M?%.?%d+$
-      const char *p = b; if (*p == 'M') p++; if (*p == '.') p++;
-      if (!is_digits(p)) { *err = "INVALID ENTRY"; return 0; }
-      cpdlc_downlink(b[0] == 'M' ? F("REQUEST %s", b) : F("REQUEST %s KT", b), "Y", -1); return 1;
-    }
-    default: if (!*b) return 0; cpdlc_downlink(b, "N", -1); return 1;
-  }
-}
 static void telex_build(View &v, int) {
   v.title = "TELEX"; v.nopage = true;
   LB(v, 2, 1, "TO"); FLD(v, 3, 1, !CTX.tx_to.empty() ? CTX.tx_to.c() : "-----", C_G, "to", 7);
@@ -828,7 +741,7 @@ static void dlmsg_lsk(char s, int r, int) {
   } else if (r == 4) {
     char id[16];
     if (dto_in_text(m->text.c(), id, sizeof id)) {
-      if (const int k = dto_find(id)) { lnav_dto(IT(k).uid, 0); goto_page("NAV"); return; }
+      if (const int k = dto_find(id)) { lnav_dto_crew(IT(k).uid, 0); goto_page("NAV"); return; }
       Wpt w; double la = POS.lat, lo = POS.lon; const char *e = nullptr;
       if (sim_search(id, "", &e)) { flash(e); return; }
       if (find_wpt(id, &la, &lo, nullptr, &w)) { lnav_dto_new(w, 0); goto_page("NAV"); } else flash("NOT IN DATA BASE");
@@ -839,13 +752,11 @@ static void dlmsg_lsk(char s, int r, int) {
 
 #define PG(name, n, b, l, o, menu, pn, en, cl, fl) static const Page P_##b = {name, n, b, l, o, menu, nullptr, pn, nullptr, en, cl, fl};
 PG("VNAV", vnav_n, vnav_build, vnav_lsk, nullptr, "VNAVMENU", nullptr, nullptr, nullptr, vnav_fields)
-PG("VNAVMENU", nullptr, vnavmenu_build, vnavmenu_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, vnavmenu_fields)
 PG("PERF", nullptr, perf_build, nullptr, nullptr, "PERFMENU", nullptr, nullptr, nullptr, nullptr)
 PG("PERFMENU", nullptr, perfmenu_build, perfmenu_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, perfmenu_fields)
 PG("PILOT", pilot_n, pilot_build, pilot_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("DEFWPT", nullptr, defwpt_build, defwpt_lsk, nullptr, nullptr, nullptr, defwpt_enter, nullptr, defwpt_fields)
 PG("ROUTES", routes_n, routes_build, routes_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
-PG("MSG", nullptr, msg_build, msg_lsk, nullptr, nullptr, nullptr, nullptr, msg_close, nullptr)
 PG("LANDING", two, landing_build, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("DIM", nullptr, dim_build, dim_lsk, dim_open, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("DL", nullptr, dl_build, dl_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
@@ -853,7 +764,6 @@ PG("DLSETUP", nullptr, dlsetup_build, dlsetup_lsk, nullptr, nullptr, nullptr, nu
 PG("SBFPL", sbfpl_n, sbfpl_build, sbfpl_lsk, sbfpl_open, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("PDC", nullptr, pdc_build, pdc_lsk, pdc_open, nullptr, nullptr, nullptr, nullptr, pdc_fields)
 PG("WX", nullptr, wx_build, wx_lsk, wx_open, nullptr, nullptr, nullptr, nullptr, wx_fields)
-PG("CPDLC", nullptr, cpdlc_build, cpdlc_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, cpdlc_fields)
 PG("TELEX", nullptr, telex_build, telex_lsk, nullptr, nullptr, nullptr, nullptr, nullptr, telex_fields)
 PG("DLLOG", dllog_n, dllog_build, dllog_lsk, dllog_open, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("DLMSG", dlmsg_n, dlmsg_build, dlmsg_lsk, dlmsg_open, nullptr, nullptr, nullptr, nullptr, nullptr)
@@ -861,9 +771,9 @@ PG("DLMSG", dlmsg_n, dlmsg_build, dlmsg_lsk, dlmsg_open, nullptr, nullptr, nullp
 void oooi_register();   // fms_oooi.cpp
 void pages_register_3() {
   oooi_register();
-  const Page *L[] = {&P_vnav_build, &P_vnavmenu_build, &P_perf_build, &P_perfmenu_build,
-                     &P_pilot_build, &P_defwpt_build, &P_routes_build, &P_msg_build, &P_landing_build,
-                     &P_dim_build, &P_dl_build, &P_dlsetup_build, &P_sbfpl_build, &P_pdc_build, &P_wx_build, &P_cpdlc_build, &P_telex_build,
+  const Page *L[] = {&P_vnav_build, &P_perf_build, &P_perfmenu_build,
+                     &P_pilot_build, &P_defwpt_build, &P_routes_build, &P_landing_build,
+                     &P_dim_build, &P_dl_build, &P_dlsetup_build, &P_sbfpl_build, &P_pdc_build, &P_wx_build, &P_telex_build,
                      &P_dllog_build, &P_dlmsg_build};
   for (auto p : L) pages_register(p);
   (void)one_char; (void)DEGS;

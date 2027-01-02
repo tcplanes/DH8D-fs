@@ -11,8 +11,8 @@ void read_file(const char *rel, FileDone done, void *ud) {
   std::string r(rel);
   if (r.compare(0, 4, "/XP/") == 0) r = "xp/" + r.substr(4);
   for (char &c : r) if (c == '\\') c = '/';
-  const char *root = getenv("DH8_PKG_SASL");
-  std::string p = std::string(root ? root : "C:/DH8D/DH8D_MSFS/host/build/pkg/html_ui/Pages/VCockpit/Instruments/DH8D/SASL") + "/" + r;
+  const char *root = getenv("DH8_PKG_DATA");
+  std::string p = std::string(root ? root : "C:/DH8D/DH8D_MSFS/host/build/pkg/html_ui/Pages/VCockpit/Instruments/DH8D/DATA") + "/" + r;
   FILE *f = fopen(p.c_str(), "rb");
   if (!f) { done(r.c_str(), nullptr, 0, ud); return; }
   std::vector<char> b;

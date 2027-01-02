@@ -48,8 +48,70 @@
 				<ANIM_LENGTH>100</ANIM_LENGTH>
 				<ANIM_LAG>0</ANIM_LAG>
 			</UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_Y_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_Y, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_L_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_L, number) 0 - 0.833333 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_T_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_T, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_B1_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_B1, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_B2_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_B2, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_B3_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_B3, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_B4_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_B4, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_L_B5_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR0_B5, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_Y_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_Y, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_L_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_L, number) 0 - 0.833333 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_T_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_T, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_B1_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_B1, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_B2_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_B2, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_B3_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_B3, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_B4_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_B4, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_INT_R_B5_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR1_B5, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_W_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_W, number) -30 - 1.66667 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_Y_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_Y, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_L_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_L, number) 0 - 0.833333 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_T_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_T, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_B1_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_B1, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_B2_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_B2, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_B3_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_B3, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_B4_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_B4, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_L_B5_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR2_B5, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_W_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_W, number) -30 - 1.66667 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_Y_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_Y, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_L_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_L, number) 0 - 0.833333 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_T_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_T, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_B1_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_B1, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_B2_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_B2, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_B3_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_B3, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_B4_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_B4, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_PIT_R_B5_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR3_B5, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_Y_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_Y, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_L_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_L, number) 0 - 0.833333 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_T_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_T, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_B1_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_B1, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_B2_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_B2, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_B3_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_B3, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_B4_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_B4, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_L_B5_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR4_B5, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_Y_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_Y, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_L_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_L, number) 0 - 0.833333 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_T_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_T, number) -180 - 0.277778 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_B1_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_B1, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_B2_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_B2, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_B3_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_B3, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_B4_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_B4, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code"><ANIM_NAME>X_CVR_AOA_R_B5_anim</ANIM_NAME><ANIM_CODE>(L:DH8D_CVR5_B5, number) -50 - 1 *</ANIM_CODE><ANIM_LENGTH>100</ANIM_LENGTH><ANIM_LAG>0</ANIM_LAG></UseTemplate>
 			<UseTemplate Name="ASOBO_GT_Anim_Code">
 				<ANIM_NAME>X_doorC_anim</ANIM_NAME>
+				<ANIM_CODE>(L:DH8D_DOOR_P2, number) 100 *</ANIM_CODE>
+				<ANIM_LENGTH>100</ANIM_LENGTH>
+				<ANIM_LAG>0</ANIM_LAG>
+			</UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code">
+				<ANIM_NAME>X_CARGO_strut_rod_anim</ANIM_NAME>
+				<ANIM_CODE>(L:DH8D_DOOR_P2, number) 100 *</ANIM_CODE>
+				<ANIM_LENGTH>100</ANIM_LENGTH>
+				<ANIM_LAG>0</ANIM_LAG>
+			</UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim_Code">
+				<ANIM_NAME>X_CARGO_strut_anim</ANIM_NAME>
 				<ANIM_CODE>(L:DH8D_DOOR_P2, number) 100 *</ANIM_CODE>
 				<ANIM_LENGTH>100</ANIM_LENGTH>
 				<ANIM_LAG>0</ANIM_LAG>
@@ -590,37 +652,37 @@
 		</Component>
 		<Component ID="VIS_X_propL_b0" Node="X_propL_b0">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_b1" Node="X_propL_b1">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_b2" Node="X_propL_b2">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_b3" Node="X_propL_b3">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_b4" Node="X_propL_b4">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_b5" Node="X_propL_b5">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_spinner" Node="X_propL_spinner">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW1, number) 400 &lt; (L:DH8D_CVR_INT_L, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propL_spinner_run" Node="X_propL_spinner_run">
@@ -635,37 +697,37 @@
 		</Component>
 		<Component ID="VIS_X_propR_b0" Node="X_propR_b0">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_b1" Node="X_propR_b1">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_b2" Node="X_propR_b2">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_b3" Node="X_propR_b3">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_b4" Node="X_propR_b4">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_b5" Node="X_propR_b5">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_spinner" Node="X_propR_spinner">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
-				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt;</VISIBILITY_CODE>
+				<VISIBILITY_CODE>(L:DH8D_PROP_DRAW2, number) 400 &lt; (L:DH8D_CVR_INT_R, number) 0 &gt; ! and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
 		<Component ID="VIS_X_propR_spinner_run" Node="X_propR_spinner_run">
@@ -1173,6 +1235,110 @@
 				<VISIBILITY_CODE>(A:RUNWAY DIRT PCT, percent over 100) 0.005 &gt;</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
+		<Component ID="VIS_X_CVR_INT_L" Node="X_CVR_INT_L">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code"><VISIBILITY_CODE>(L:DH8D_CVR_INT_L, number) 0 &gt;</VISIBILITY_CODE></UseTemplate>
+		</Component>
+		<Component ID="CLK_X_CVR_INT_L_H" Node="X_CVR_INT_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 1 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_INT_L"><Component ID="WALK_INT_L_RECT" Node="X_CVR_INT_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 1 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="VIS_X_CVR_INT_R" Node="X_CVR_INT_R">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code"><VISIBILITY_CODE>(L:DH8D_CVR_INT_R, number) 0 &gt;</VISIBILITY_CODE></UseTemplate>
+		</Component>
+		<Component ID="CLK_X_CVR_INT_R_H" Node="X_CVR_INT_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 2 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_INT_R"><Component ID="WALK_INT_R_RECT" Node="X_CVR_INT_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 2 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="VIS_X_CVR_PIT_L" Node="X_CVR_PIT_L">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code"><VISIBILITY_CODE>(L:DH8D_CVR_PIT_L, number) 0 &gt;</VISIBILITY_CODE></UseTemplate>
+		</Component>
+		<Component ID="CLK_X_CVR_PIT_L_H" Node="X_CVR_PIT_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Pitot cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 3 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_PIT_L"><Component ID="WALK_PIT_L_RECT" Node="X_CVR_PIT_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Pitot cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 3 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="VIS_X_CVR_PIT_R" Node="X_CVR_PIT_R">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code"><VISIBILITY_CODE>(L:DH8D_CVR_PIT_R, number) 0 &gt;</VISIBILITY_CODE></UseTemplate>
+		</Component>
+		<Component ID="CLK_X_CVR_PIT_R_H" Node="X_CVR_PIT_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Pitot cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 4 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_PIT_R"><Component ID="WALK_PIT_R_RECT" Node="X_CVR_PIT_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Pitot cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 4 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="VIS_X_CVR_AOA_L" Node="X_CVR_AOA_L">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code"><VISIBILITY_CODE>(L:DH8D_CVR_AOA_L, number) 0 &gt;</VISIBILITY_CODE></UseTemplate>
+		</Component>
+		<Component ID="CLK_X_CVR_AOA_L_H" Node="X_CVR_AOA_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 5 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_AOA_L"><Component ID="WALK_AOA_L_RECT" Node="X_CVR_AOA_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 5 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="VIS_X_CVR_AOA_R" Node="X_CVR_AOA_R">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code"><VISIBILITY_CODE>(L:DH8D_CVR_AOA_R, number) 0 &gt;</VISIBILITY_CODE></UseTemplate>
+		</Component>
+		<Component ID="CLK_X_CVR_AOA_R_H" Node="X_CVR_AOA_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 6 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_AOA_R"><Component ID="WALK_AOA_R_RECT" Node="X_CVR_AOA_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 6 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="CLK_X_CVR_CHK_L_H" Node="X_CVR_CHK_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Wheel chocks (fit / remove)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 7 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_CHK_L"><Component ID="WALK_CHK_L_RECT" Node="X_CVR_CHK_L_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Wheel chocks (fit / remove)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 7 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="CLK_X_CVR_CHK_R_H" Node="X_CVR_CHK_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Wheel chocks (fit / remove)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 7 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_CHK_R"><Component ID="WALK_CHK_R_RECT" Node="X_CVR_CHK_R_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Wheel chocks (fit / remove)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 7 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="CLK_X_CVR_CHK_N_H" Node="X_CVR_CHK_N_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Wheel chocks (fit / remove)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 7 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_CHK_N"><Component ID="WALK_CHK_N_RECT" Node="X_CVR_CHK_N_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Wheel chocks (fit / remove)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 7 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="CLK_X_CVR_DOOR_H" Node="X_CVR_DOOR_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Airstair door</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 8 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="WALK_DOOR"><Component ID="WALK_DOOR_RECT" Node="X_CVR_DOOR_H"><MouseRect><Cursor>Hand</Cursor><TooltipID>Airstair door</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) 'LeftSingle' scmi 0 == if{ 8 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component></Component>
+		<Component ID="SEEN_X_RFL_DOOR" Node="X_RFL_DOOR"><MouseRect><Cursor>Hand</Cursor><TooltipID>Refuel / defuel panel door</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (L:DH8D_RFL_DOOR, number) 0 == (&gt;L:DH8D_RFL_DOOR, number) quit }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_RFL_DOOR_in" Node="X_RFL_DOOR_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Refuel / defuel panel door</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (L:DH8D_RFL_DOOR, number) 0 == (&gt;L:DH8D_RFL_DOOR, number) quit }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_RFL_HOSE" Node="X_RFL_HOSE"><MouseRect><Cursor>Hand</Cursor><TooltipID>Refuelling hose (connect / disconnect)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (L:DH8D_RFL_DOOR_P, number) 0.9 &gt; if{ (L:DH8D_RFL_HOSE, number) 0 == (&gt;L:DH8D_RFL_HOSE, number) } quit }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_RFL_SEL" Node="X_RFL_SEL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Refuel / defuel selector (REFUEL / PRESELECT REFUEL / OFF / PRESELECT DEFUEL / DEFUEL)</TooltipID><MouseFlags>LeftSingle+WheelUp+WheelDown</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (L:DH8D_RFL_DOOR_P, number) 0.9 &gt; if{ (M:RelativeX) 0 &gt; if{ (L:DH8D_RFL_SEL, number) 1 + -2 max 2 min (&gt;L:DH8D_RFL_SEL, number) } els{ (L:DH8D_RFL_SEL, number) -1 + -2 max 2 min (&gt;L:DH8D_RFL_SEL, number) } } quit } (M:Event) &apos;WheelUp&apos; scmi 0 == if{ (L:DH8D_RFL_DOOR_P, number) 0.9 &gt; if{ (L:DH8D_RFL_SEL, number) 1 + -2 max 2 min (&gt;L:DH8D_RFL_SEL, number) } quit } (M:Event) &apos;WheelDown&apos; scmi 0 == if{ (L:DH8D_RFL_DOOR_P, number) 0.9 &gt; if{ (L:DH8D_RFL_SEL, number) -1 + -2 max 2 min (&gt;L:DH8D_RFL_SEL, number) } quit }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SIDE_LOCK" Node="X_SIDE_LOCK"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose gear ground lock handle (press, pull and turn / push back)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (A:SIM ON GROUND, bool) if{ (L:DH8D_NOSE_LOCK, number) 0 == (&gt;L:DH8D_NOSE_LOCK, number) } quit }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SIDE_LOCK_in" Node="X_SIDE_LOCK_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose gear ground lock handle (press, pull and turn / push back)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (A:SIM ON GROUND, bool) if{ (L:DH8D_NOSE_LOCK, number) 0 == (&gt;L:DH8D_NOSE_LOCK, number) } quit }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_INT_L_R" Node="X_CVR_INT_L_R"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 1 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_INT_L_TIE" Node="X_CVR_INT_L_TIE"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 1 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_INT_L_F" Node="X_CVR_INT_L_F"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 1 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_INT_R_R" Node="X_CVR_INT_R_R"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 2 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_INT_R_TIE" Node="X_CVR_INT_R_TIE"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 2 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_INT_R_F" Node="X_CVR_INT_R_F"><MouseRect><Cursor>Hand</Cursor><TooltipID>Engine intake cover and propeller tie, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 2 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_PIT_L_F" Node="X_CVR_PIT_L_F"><MouseRect><Cursor>Hand</Cursor><TooltipID>Pitot cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 3 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_PIT_R_F" Node="X_CVR_PIT_R_F"><MouseRect><Cursor>Hand</Cursor><TooltipID>Pitot cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 4 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_AOA_L_R" Node="X_CVR_AOA_L_R"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 5 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_AOA_L_F" Node="X_CVR_AOA_L_F"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, left (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 5 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_AOA_R_R" Node="X_CVR_AOA_R_R"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 6 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CVR_AOA_R_F" Node="X_CVR_AOA_R_F"><MouseRect><Cursor>Hand</Cursor><TooltipID>Angle of attack vane cover, right (remove / fit)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 6 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_LU" Node="X_NOSEDOOR_LU"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, left upper door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 9 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_LU_in" Node="X_NOSEDOOR_LU_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, left upper door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 9 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_REGULAR_NLU" Node="X_DIRT_REGULAR_NLU"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, left upper door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 9 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_LL" Node="X_NOSEDOOR_LL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, left lower door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 10 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_LL_in" Node="X_NOSEDOOR_LL_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, left lower door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 10 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_REGULAR_NLL" Node="X_DIRT_REGULAR_NLL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, left lower door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 10 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_RU" Node="X_NOSEDOOR_RU"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, right upper door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 11 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_RU_in" Node="X_NOSEDOOR_RU_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, right upper door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 11 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_REGULAR_NRU" Node="X_DIRT_REGULAR_NRU"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, right upper door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 11 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_RL" Node="X_NOSEDOOR_RL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, right lower door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 12 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_NOSEDOOR_RL_in" Node="X_NOSEDOOR_RL_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, right lower door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 12 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_REGULAR_NRL" Node="X_DIRT_REGULAR_NRL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Nose compartment, right lower door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 12 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_doorLH" Node="X_doorLH"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SKIN_doorLH" Node="X_SKIN_doorLH"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_door_inner_LH" Node="X_DET_door_inner_LH"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorLH_peep0" Node="X_DET_handle_doorLH_peep0"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorLH_peep1" Node="X_DET_handle_doorLH_peep1"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorLH_wing0" Node="X_DET_handle_doorLH_wing0"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorLH_wing1" Node="X_DET_handle_doorLH_wing1"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft passenger door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 13 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_doorC" Node="X_doorC"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 14 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SKIN_doorC_M" Node="X_SKIN_doorC_M"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 14 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorC_slot0" Node="X_DET_handle_doorC_slot0"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 14 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorC_wing1" Node="X_DET_handle_doorC_wing1"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 14 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CARGO_strut" Node="X_CARGO_strut"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 14 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_CARGO_strut_rod" Node="X_CARGO_strut_rod"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 14 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_doorRF" Node="X_doorRF"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 15 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SKIN_doorRF" Node="X_SKIN_doorRF"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 15 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SKIN_doorRF_M" Node="X_SKIN_doorRF_M"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 15 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_door_inner_RF" Node="X_DET_door_inner_RF"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 15 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorRF_wing0" Node="X_DET_handle_doorRF_wing0"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 15 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorRF_wing1" Node="X_DET_handle_doorRF_wing1"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward baggage door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 15 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_EXIT_U" Node="X_EXIT_U"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_EXIT_L" Node="X_EXIT_L"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_EXIT_U_in" Node="X_EXIT_U_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_EXIT_L_in" Node="X_EXIT_L_in"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_EXIT_U_pan" Node="X_EXIT_U_pan"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_EXIT_L_pan" Node="X_EXIT_L_pan"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_REGULAR_EXU" Node="X_DIRT_REGULAR_EXU"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_REGULAR_EXL" Node="X_DIRT_REGULAR_EXL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_RUNWAY_EXU" Node="X_DIRT_RUNWAY_EXU"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DIRT_RUNWAY_EXL" Node="X_DIRT_RUNWAY_EXL"><MouseRect><Cursor>Hand</Cursor><TooltipID>Forward emergency exit (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 16 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_doorRH" Node="X_doorRH"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_SKIN_doorRH" Node="X_SKIN_doorRH"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_door_inner_RH" Node="X_DET_door_inner_RH"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorRH_peep0" Node="X_DET_handle_doorRH_peep0"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorRH_peep1" Node="X_DET_handle_doorRH_peep1"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorRH_wing0" Node="X_DET_handle_doorRH_wing0"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
+		<Component ID="SEEN_X_DET_handle_doorRH_wing1" Node="X_DET_handle_doorRH_wing1"><MouseRect><Cursor>Hand</Cursor><TooltipID>Aft service door (open / close)</TooltipID><MouseFlags>LeftSingle</MouseFlags><CallbackCode><Code>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ 17 (&gt;L:DH8D_CVR_CLICK, number) }</Code></CallbackCode></MouseRect></Component>
 		<Component ID="CLK_X_RFL_C_DOOR" Node="X_RFL_C_DOOR">
 			<MouseRect>
 				<IMCursorsInstances><IMDefault>Hand</IMDefault><IMDrag>Hand</IMDrag></IMCursorsInstances>

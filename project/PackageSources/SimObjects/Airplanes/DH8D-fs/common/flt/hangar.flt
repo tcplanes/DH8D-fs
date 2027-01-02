@@ -12,6 +12,9 @@ WingLights = False
 Battery[MainBatt] = Switch:False #Capacity:40
 Battery[AuxBatt] = Switch:False #Capacity:40
 
+[SimVars.0]
+SimOnGround = True
+
 [Controls.0]
 ParkingBrake=100.00
 

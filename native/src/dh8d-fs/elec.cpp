@@ -270,7 +270,7 @@ static void update() {
       const double tgt = S.oat + 5 + std::fabs(ia[i]) * 0.08;
       bt[i] = lag(bt[i], tgt, 900, t);
       if (lvg(lv_bhot[i]) > 0.5) bt[i] += (cn[i] ? 0.25 : 0.01) * t;
-      if (bt[i] > 65) SX.batt_hot[i] = true; else if (bt[i] < 64) SX.batt_hot[i] = false;
+      if (bt[i] > 71) SX.batt_hot[i] = true; else if (bt[i] < 70) SX.batt_hot[i] = false;
       lvs(lv_bt[i], bt[i]);
     }
   }

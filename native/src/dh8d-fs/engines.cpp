@@ -7,6 +7,7 @@
 #include "cb.h"
 #include "keep.h"
 #include "sys.h"
+#include "walk.h"
 #include "dh8d.h"
 #include "pwr.h"
 #include "eng_model.h"
@@ -1112,6 +1113,7 @@ static double wm_torque(double u, double wt, double beta) {   // Nm at sea level
 }
 static double windmill(int i, double np, bool lit, bool feath, double beta, double t) {   // -> shown propeller speed (rpm, negative = backwards)
   Wm &w = WMS[i];
+  if (walk::engine(i)) { w.init = true; w.rd = false; w.np = np; w.d = -np; w.v = 0; w.bl = 86; return 0; }   // tied: stands still, and starts from rest when the tie is off
   const double PI = 3.14159265358979, rel = (a_wdir.get() - a_hdgt.get()) * PI / 180.0;   // wind FROM, relative to the nose
   const double own_v = a_vbz.get(), ax0 = S.on_ground ? a_wspd.get() * std::cos(rel) + own_v : a_wmtas.get(), cr0 = S.on_ground ? a_wspd.get() * std::sin(rel) : 0;
   const double g0 = S.on_ground ? clamp((40 - std::fabs(own_v)) / 35, 0, 1) : 0, u0 = wm_axial(ax0, cr0);   // g: share of the parked look
@@ -1345,7 +1347,7 @@ static void update() {
     // ---- MSFS actuator (left alone for the first 3 s: a spawned MSFS engine keeps running until the switches are in)
     // feathered too (the one combustion write is made with the MSFS propeller feathered)
     {
-      const bool f_flame = lvg(lv_f_flame[i]) > 0.5, f_nolight = lvg(lv_f_nolight[i]) > 0.5;
+      const bool f_flame = lvg(lv_f_flame[i]) > 0.5, f_nolight = lvg(lv_f_nolight[i]) > 0.5 || walk::engine(i);
       if (!boot && load_hold[i] <= 0)
         drive(i, m.fuel && !f_flame && !ER[i].failed && !m.seized, crank, PW.ign_fadec[i] && !f_nolight, PW.feather_cmd[i] && !spawn_hold, t);
       else ER[i].latched = ER[i].comb;
@@ -1428,7 +1430,7 @@ static void update() {
     const Mdl &m = MD[i];
     en.nh[i] = m.nh;
     en.nl[i] = nl_of(m.nh);
-    en.np[i] = m.np;
+    en.np[i] = walk::engine(i) ? 0 : m.np;                                                 // held by the propeller tie
     en.trq[i] = m.trq;
     en.itt[i] = m.itt;
     en.ff[i] = m.ff;
@@ -1444,7 +1446,7 @@ static void update() {
     en.feathered[i] = PW.feather_cmd[i] || (m.np < 300 && !m.lit);
     ffsum += m.ff;
     const bool st_turn = (EC[i].start_req && dc && st_v[i] >= ST_V_MIN) || (EC[i].stuck && st_v[i] > 10);
-    const double v[9] = {m.nh, m.np, m.trq, m.itt, m.oilp, m.lit ? 1.0 : 0.0, st_turn ? 1.0 : 0.0, ER[i].latched ? 1.0 : 0.0, m.ff};
+    const double v[9] = {m.nh, en.np[i], m.trq, m.itt, m.oilp, m.lit ? 1.0 : 0.0, st_turn ? 1.0 : 0.0, ER[i].latched ? 1.0 : 0.0, m.ff};
     for (int k = 0; k < 9; k++) lvs(lv_m[i][k], v[k]);
     lvs(lv_stv[i], st_v[i]); lvs(lv_sta[i], st_turn ? (m.lit ? 180.0 : 420.0) : 0.0); lvs(lv_stuck[i], EC[i].stuck ? 1 : 0);
     lvs(lv_seized[i], m.seized ? 1 : 0); lvs(lv_ittpk[i], m.itt_pk); lvs(lv_oilt[i], m.oilt);

@@ -316,7 +316,7 @@ static void nd_fpl(const NavGeo &G, const NdProj &P, int rng, float acx, float a
       rem -= l; lx = X[i]; ly = Y[i];
     }
     if (hit && (tx - G.cx) * (tx - G.cx) + (ty - G.cy) * (ty - G.cy) < Rc * Rc && !in_side_block(tx, ty)) {
-      g::circle(tx, ty, 6, false, WHT, 2.4f); T(tx + 11, ty - 8, "TOD", 20, WHT);
+      g::circle(tx, ty, 11, false, MAG, 2.4f); T(tx + 15, ty + 13, "TOD", 20, MAG);
     }
   }
   // idents: placed on the side away from the legs (sum of the unit vectors to the neighbours), trying 8 slots around
@@ -446,6 +446,9 @@ static void data_scan(DataSet &ds, double lat, double lon, int rng) {
       std::memset(p.id, 0, 8); std::strncpy(p.id, q->id, 7);
       DataPt *arr = pass ? ds.apt : ds.nav; int &n = pass ? ds.na : ds.nn;
       if (n == N_DATA && arr[N_DATA - 1].d2 <= p.d2) continue;
+      bool twice = false;                               // the database can hold a station more than once: one place of the ten
+      for (int i = 0; i < n && !twice; i++) twice = !std::strcmp(arr[i].id, p.id) && std::fabs(arr[i].lat - p.lat) < 0.02f && std::fabs(arr[i].lon - p.lon) < 0.02f;
+      if (twice) continue;
       data_keep(arr, n, p);
     }
   }
@@ -463,8 +466,8 @@ static void nd_data(int s, const NavGeo &G, const NdProj &P, int rng, int what) 
       const float dx = x - G.cx, dy = y - G.cy, r2 = dx * dx + dy * dy;
       if (r2 > Rc || in_side_block(x, y)) continue;
       if (G.arc && r2 > Rc / 4 && std::fabs(std::atan2(dx, dy)) > rad(G.half - 3)) continue;   // outside the displayed sector
-      if (pass) { sym_vordme(x, y, UBL); T(x + 15, y + 3, a[i].id, 22, UBL); mark("NAVAID", x, y, UBL); }
-      else { sym_airport(x, y, UBL); mark("AIRPORT", x, y, UBL); }
+      if (pass) sym_vordme(x, y, UBL); else sym_airport(x, y, UBL);
+      T(x + 15, y + 3, a[i].id, 22, UBL); mark(pass ? "NAVAID" : "AIRPORT", x, y, UBL);
     }
   }
 }
@@ -504,7 +507,7 @@ static void nd_glideslope(const NavSrc &n) {
   for (int i = -2; i <= 2; i++) if (i) g::circle(x, yc + i * dot, 4.5f, false, WHT, 2.2f);
   g::line(x - 11, yc, x + 11, yc, WHT, 2.6f);
   if (!n.gs_valid) return;
-  const int k = nav_src_col(n); const Col c = k == 3 ? MAG : k == 1 ? CYN : YEL;
+  const Col c = nav_col(n);
   const float y = yc + (float)clamp(n.gs_dev, -1.15, 1.15) * 2 * dot;
   float d[8] = {x, y + 11, x + 11, y, x, y - 11, x - 11, y}; g::poly(d, 4, c); mark("GS PTR", x, y, c);
 }
@@ -530,7 +533,7 @@ static void nav_page(int s) {
   if (tsrc) nt = tsrc(tg, 24, &ts);
   const bool advisory = tsrc && (ts.ta || ts.ra);
   const bool terr_pop = d.terr_auto[s];   // EGPWS auto-range: 10 NM during an alert that popped the terrain up
-  const int rng = advisory || terr_pop ? 10 : RNG[(int)clamp(d.range[s], 0, 5)];   // TA / RA forces the 10 NM range
+  const int rng = terr_pop ? 10 : RNG[(int)clamp(d.range[s], 0, 5)];
   const bool arc = d.arc[s];
   const NavGeo G = nav_geo(arc);
   const double hdg = D.hdg;
@@ -551,8 +554,8 @@ static void nav_page(int s) {
   const int wxs = WXR.state;
   const bool wx_var = WXR.var_gain && !WXR.rct && !WXR.tgt, wx_act = wxs == 3 || wxs == 4;
   const bool tcas_disp = tsrc && ts.mode > 0 && ((d.tcas[s] && rng <= 40) || advisory || ts.mode == 3) && !wc;   // (the self test shows its four targets)
-  Col col; const char *nm = nd_src_name(s, col);
-  const NavSrc &ns = NDS[s];
+  Col lc; const char *nm = nd_src_name(s, lc);
+  const NavSrc &ns = NDS[s]; const Col col = nav_col(ns);
   const bool fms = ns.kind == NK_FMS || ns.rx >= 2;
   const bool wx_pic = arc && !d.terr[s] && d.wx[s] && (wxs == 3 || wxs == 4);
   const bool wx_tst = arc && !d.terr[s] && d.wx[s] && wxs == 5;   // radar test pattern
@@ -735,12 +738,12 @@ static void nav_page(int s) {
     }
     if (gnd_rule && wx_act && D.on_ground && blink(1.0, 0.5)) TC(G.cx, ZY + 50, "WX TRANSMITTING", 22, YEL, g::CENTER);
   }
-  // range set to 10 NM by an advisory or by the terrain alert
-  if (advisory || terr_pop) { TC(NL, 706, "AUTO", 24, WHT); TC(NL, 681, "RANGE", 24, WHT); }
+  // range set to 10 NM by the terrain alert
+  if (terr_pop) { TC(NL, 706, "AUTO", 24, WHT); TC(NL, 681, "RANGE", 24, WHT); }
   if (arc) { char b[12]; std::snprintf(b, sizeof b, "%03.0f", wrap360(std::round(S.ap.hdg_bug))); TC(LV(NL, 869, "HDG", b, CYN, 24), 869, "\xc2\xb0", 24, WHT); }
   double dme_kt = 0, dme_min = 0; const bool dme_ok = !fms && dme_rate(s, ns, dme_kt, dme_min);
-  { char b[24]; std::snprintf(b, sizeof b, "%s %03.0f", nm, wrap360(std::round(ns.crs)));
-    TC(NR, 938, "\xc2\xb0", 26, WHT, g::RIGHT); TC(NR - tw("\xc2\xb0", 26), 938, b, 26, col, g::RIGHT); }
+  { char b[24]; std::snprintf(b, sizeof b, " %03.0f", wrap360(std::round(ns.crs))); const float xd = NR - tw("\xc2\xb0", 26), xc = xd - tw(b, 26);
+    TC(NR, 938, "\xc2\xb0", 26, WHT, g::RIGHT); TC(xd, 938, b + 1, 26, col, g::RIGHT); TC(xc, 938, nm, 26, lc, g::RIGHT); }
   if (fms) {
     disp::FmsExtra fx{}; const disp::FmsSource fs = disp::fms_source(); const bool have = fs && fs(&fx);
     const FmsView &FV = FMSVN[s & 1];

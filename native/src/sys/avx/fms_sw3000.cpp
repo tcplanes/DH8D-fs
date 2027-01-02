@@ -56,7 +56,7 @@ static const char *nav_status(int *col) {
   if (LN.mode == "HDG") return LN.hdg_icpt ? "INTERCEPT" : "HDG SEL";
   if (LN.mode == "PVOR") return "PVOR";
   if (LN.dr || (!LN.to_it && FPL.n > 0)) { *col = C_Y; return "FPL UNLINKED"; }
-  if (LN.appr == 1) return "APPR ARMED";
+  if (LN.appr == 1) return LN.appr_scale ? "SCALE CHANGE" : "APPR ARMED";
   if (LN.offset != 0) return F("SXTK %.1f%s", std::fabs(LN.offset), LN.offset > 0 ? "R" : "L");
   return nullptr;
 }
@@ -249,7 +249,7 @@ static void navleg_lsk(char s, int r, int) {
 }
 static void cb_nl_fr(const Wpt &w) {
   Pt p; p.id = w.id.c(); p.lat = w.lat; p.lon = w.lon;
-  lnav_set_leg_pt(&p, LN.to_it, "relink FR off plan");
+  lnav_set_leg_pt(&p, LN.to_it, "relink FR off plan"); if (LN.mode == "PVOR") LN.mode = "FPL"; LN.has_pvor = false; lnav_man_leg();
   CTX.nl_cur = "to"; CTX.after_wi = "NAVLEG";
 }
 static int navleg_fields(const char *id, int op, const char *b, const char **err) {
@@ -544,9 +544,9 @@ static void swvers_build(View &v, int) {
   L(v, 5, 1, "FMC"); TR(v, 5, "3000", C_G, false, 10); L(v, 5, 13, "BSTRP"); TR(v, 5, "34.0", C_G);
   L(v, 6, 1, "CDU"); TR(v, 6, "31.8", C_G, false, 10);   // (no PAS line: not installed)
   L(v, 7, 1, "AUX"); TR(v, 7, "3.5", C_G, false, 10); L(v, 7, 13, "GG12W"); TR(v, 7, "FC05", C_G);
-  PL(v, 11, "LOAD S/W"); PR(v, 11, "RETURN");
+  PR(v, 11, "RETURN");
 }
-static void swvers_lsk(char s, int r, int) { if (s == 'L' && r == 5) goto_page("SWLOAD"); else if (s == 'R' && r == 5) go_back(); }
+static void swvers_lsk(char s, int r, int) { if (s == 'R' && r == 5) go_back(); }
 
 static const Page PA[] = {
   {"NAV", three, nav_build, nav_lsk, nullptr, "NAVMENU", nullptr, nullptr, nullptr, nullptr, nullptr, nav_fields},
@@ -563,10 +563,6 @@ static const Page PA[] = {
 
 void sw3000_register_a() {
   for (auto &p : s2::PA) pages_register_3000(&p);
-  // the S/W LOAD and WARNING pages drawn in the 3000 style as well
-  static Page swload, swwarn;
-  if (const Page *p = page_find_base("SWLOAD")) { swload = *p; pages_register_3000(&swload); }
-  if (const Page *p = page_find_base("SWWARN")) { swwarn = *p; pages_register_3000(&swwarn); }
 }
 
 }  // namespace fms

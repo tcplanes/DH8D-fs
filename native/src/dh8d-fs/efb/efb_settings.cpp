@@ -9,12 +9,13 @@
 #include "../cabin.h"
 #include "../../sys/avx/fms_ctx.h"
 #include "../../core/core_int.h"
+#include "../walk.h"
 
 namespace dh8d {
 namespace efb {
 using namespace ui;
 
-static float g_cx = 0, g_cy = 0, g_tw = SW, g_th = SH - 64;
+static float g_cx = 0, g_cy = 0, g_tw = FW, g_th = FH - 64;
 float tu_begin(float *h) {
   app_client(g_cx, g_cy, g_tw, g_th);
   view(g_cx, g_cy, 1);
@@ -23,8 +24,9 @@ float tu_begin(float *h) {
 }
 static void tu_view() { view(g_cx, g_cy, 1); }
 void below_tabs() {   // the app's 1536 x 960 design frame under the 57 px tab strip, letterboxed like a window (shell draw_window)
-  const float ch = fmaxf(1, g_th - 57), s2 = fminf(g_tw / SW, ch / (SH - 64));
-  view(g_cx + (g_tw - SW * s2) / 2, g_cy + 57 - 64 * s2, s2);
+  const float ch = fmaxf(1, g_th - 57), s2 = fminf(g_tw / FW, ch / (FH - 64));
+  app_page(ch / s2);
+  view(g_cx + (g_tw - FW * s2) / 2, g_cy + 57 - 64 * s2, s2);
 }
 static float tu_scale() { return 1; }
 
@@ -482,7 +484,7 @@ static float st_personal(float x, float y, float w) {
     const float y0 = fmaxf(ty, 0.f), y1 = fminf(ty + th, g_h);
     if (y1 > y0) {
       clip(tx, y0, tws, y1 - y0);
-      view(ox + tx * s, oy + ty * s, s * tws / SW);
+      view(ox + tx * s, oy + ty * s, s * tws / FW);
       wallpaper_draw(k);
       view(ox, oy, s);
       unclip();
@@ -592,12 +594,12 @@ static float st_accounts(float x, float y, float w) {
   y = group(x, y, "Sources");
 #ifdef DH8_MSFS2020
   static const Opt O_PLAN[2] = {{0, "Sim", true}, {1, "SimBrief", false}};
-  y = row_list(x, y, w, "Flight Planner", "Where the Route app takes the flight plan from.",
+  y = row_list(x, y, w, "Flight Planner", "Where the Route & OFP app takes the flight plan from.",
                "Sim reads the simulator flight planner on MSFS 2024 and is not available on MSFS 2020. SimBrief stays available.",
                O_PLAN, 2, 1, +[](int v) { SET.fp_src = v ? 1 : 0; set_save(); });
 #else
   static const Opt O_PLAN[2] = {{0, "Sim", false}, {1, "SimBrief", false}};
-  y = row_list(x, y, w, "Flight Planner", "Where the Route app takes the flight plan from.",
+  y = row_list(x, y, w, "Flight Planner", "Where the Route & OFP app takes the flight plan from.",
                "Sim imports the simulator flight planner. SimBrief fetches the latest OFP, weights, and fuel.",
                O_PLAN, 2, SET.fp_src, +[](int v) { SET.fp_src = v ? 1 : 0; set_save(); });
 #endif
@@ -1063,10 +1065,17 @@ static void info_row(float x, float y, float w, const char *label, const char *v
   T(x + w, y + 16, fit(value, 18, true, w * 0.5f), 18, true, R, col);
 }
 static const int kStGlyph[ST_N] = {G_POWER, G_PLUG, G_PLANE, G_PLANE};
+static const char *const kColdAsk = "Covers and ties on in Cold & Dark:";
+static float state_body(int kind, float cw) {        // text of a state, and its choice
+  Lines LL; wrap(kStateDesc[kind], 17, false, cw - 36, LL);
+  if (kind != ST_COLD) return LL.n * 23.f;
+  Lines Q; wrap(kColdAsk, 17, true, cw - 36, Q);
+  return (LL.n + Q.n) * 23.f + 50;
+}
 static float state_card(float x, float y, float cw, int kind, float h_min, bool with_default) {
   const SP &c = sp();
   Lines LL; wrap(kStateDesc[kind], 17, false, cw - 36, LL);
-  const float h = fmaxf(h_min, 74 + LL.n * 23.f + 72);
+  const float h = fmaxf(h_min, 74 + state_body(kind, cw) + 72);
   const bool is_def = with_default && SET.def_state == kind;
   const Col tint = withA(c.accent, SET.dark ? 0.22f : 0.10f);
   card_t(x, y, cw, h, nullptr, is_def ? &tint : nullptr);
@@ -1074,6 +1083,13 @@ static float state_card(float x, float y, float cw, int kind, float h_min, bool 
   shell_glyph(kStGlyph[kind], x + 25, y + 25, 26, c.on_acc);
   T(x + 70, y + 38, fit(kStateName[kind], 22, true, cw - 90), 22, true, L, c.text);
   for (int n = 0; n < LL.n; n++) T(x + 18, y + 70 + n * 23, LL.s[n], 17, false, L, c.text2);
+  if (kind == ST_COLD) {
+    Lines Q; wrap(kColdAsk, 17, true, cw - 36, Q);
+    const float yq = y + 74 + LL.n * 23, w2 = (cw - 36 - 12) / 2;
+    for (int n = 0; n < Q.n; n++) T(x + 18, yq + 4 + n * 23, Q.s[n], 17, true, L, c.text);
+    if (tbtn(x + 18, yq + Q.n * 23, w2, 40, "YES", "cold:covers:yes", SET.covers, false)) { walk::cold_covers(true); save_settings(); }
+    if (tbtn(x + 30 + w2, yq + Q.n * 23, w2, 40, "NO", "cold:covers:no", !SET.covers, false)) { walk::cold_covers(false); save_settings(); }
+  }
   const float by = y + h - 60;
   const char *why = nullptr;
   const bool ok = state_can_apply(kind, &why), busy = state_busy();
@@ -1215,10 +1231,13 @@ void draw_state_tab() {
   }
   {
     const float cwi = (cw - 2 * 16) / 3;
-    float hmax = 0;
-    for (int k = 0; k < 3; k++) { Lines LL; wrap(kStateDesc[k], 17, false, cwi - 36, LL); hmax = fmaxf(hmax, 74 + LL.n * 23.f + 72); }
-    for (int k = 0; k < 3; k++) state_card(20 + k * (cwi + 16), y, cwi, k, hmax, true);
-    y += hmax + 16;
+    if (cwi < 320) for (int k = 0; k < 3; k++) y += state_card(20, y, cw, k, 0, true) + 16;      // tablet upright: one below the other
+    else {
+      float hmax = 0;
+      for (int k = 0; k < 3; k++) hmax = fmaxf(hmax, 74 + state_body(k, cwi) + 72);
+      for (int k = 0; k < 3; k++) state_card(20 + k * (cwi + 16), y, cwi, k, hmax, true);
+      y += hmax + 16;
+    }
     y += state_card(20, y, cw, ST_TAKEOFF, 0, false) + 16;
   }
   {

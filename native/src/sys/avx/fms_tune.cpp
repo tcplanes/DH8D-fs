@@ -133,7 +133,7 @@ static const ModeKey MODES[2][9] = {
    {"ALT RPTG", dh8d::FK_ALT}, {"TCAS VERT", dh8d::FK_VERT}, {"", dh8d::FK_TEST}, {"", -1}}};
 static void modes_build(View &v, int pg) {
   if (has_cur()) { UI.cur = ""; UI.buf = ""; }
-  const int lab = SW_NEW() ? C_LA : C_W;
+  const int lab = C_LA;
   bool arcdu = true;
   for (int i = 0; i < 9; i++) {
     const ModeKey &m = MODES[pg][i];
@@ -162,11 +162,11 @@ static void tune_open() { XT.tune.radio = SETTINGS.tune_last >= 1 && SETTINGS.tu
 static void tune_build(View &v, int sub) {
   v.title = "TUNE"; v.tgap = 3;
   if (sub > 1) { modes_build(v, sub - 2); return; }
-  Tune &t = XT.tune; const int r = radio(), lab = SW_NEW() ? C_LA : C_W;
+  Tune &t = XT.tune; const int r = radio(), lab = C_LA;
   if (!t.next_cur.empty()) { UI.cur = t.next_cur.c(); UI.buf = ""; t.next_cur = ""; }
   PL(v, 3, "COM 1"); PR(v, 3, "COM 2"); PL(v, 5, "NAV 1"); PR(v, 5, "NAV 2"); PL(v, 7, "ADF 1"); PR(v, 7, "ADF 2");
   PL(v, 9, "ATC"); PL(v, 11, "COM 3"); PR(v, 9, "RCL"); PR(v, 11, "RTN");
-  { const double c0 = 6.85, c1 = 17.9, r0 = 1.9, r1 = 10.85; const int bc = SW_NEW() ? C_BR : C_O;   // control window
+  { const double c0 = 6.85, c1 = 17.9, r0 = 1.9, r1 = 10.85; const int bc = C_BR;   // control window
     V_line(v, c0, r0, c1, r0, bc, 1.5); V_line(v, c1, r0, c1, r1, bc, 1.5); V_line(v, c1, r1, c0, r1, bc, 1.5); V_line(v, c0, r1, c0, r0, bc, 1.5); }
   T(v, 3, kind(r) == ATC ? 11 : 10, NAME[r], C_G);
   const dh8d::FmsRadState st = dh8d::frad_state(fid(), SEC[r]);

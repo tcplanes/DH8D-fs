@@ -3,7 +3,7 @@ namespace dh8 {
 namespace avx {
 
 enum Snd {
-  SND_KAV_ALERT,
+  SND_ASEL_ALERT,
   SND_TCAS_SW_L, SND_TCAS_SW_R,
   SND_TCAS_ROT_L, SND_TCAS_ROT_R,         // Custom Sounds/TCAS_rot_L/R.wav
   SND_TCAS_BTN_L, SND_TCAS_BTN_R,         // Custom Sounds/TCAS_release_L/R.wav

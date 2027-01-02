@@ -33,17 +33,15 @@ static int lv_in[2] = {-1, -1};
 // Handle state: L:DH8D_PITCH_DISC / L:DH8D_ROLL_DISC = 1 means pulled out AND turned a quarter turn (latched out); the pull
 // and turn gesture itself belongs to the model behaviours.
 // Split elevators that differ by more than 4 deg above 185 KIAS, 6 deg below, for 1 s (estimate) raise ELEVATOR ASYMMETRY
-// (L:DH8D_FCS_ELEV_ASYM -> warn.cpp). With the wheels split, the left wheel moves the roll spoilers alone: past about 50 deg
-// of wheel the spoiler quadrant runs ahead of the ailerons and both SPLR PUSH OFF legends come on (L:DH8D_FCS_SPLR_ADV ->
-// fctl.cpp), as with an uncommanded spoiler.
+// (L:DH8D_FCS_ELEV_ASYM -> warn.cpp). With the wheels split, the left wheel moves the roll spoilers alone.
 // Rudder jam (L:DH8D_FAIL_RUD_JAM): the pedals stay where they are, nose-wheel steering through them included; = 1 for good, = 2 they break
 // free once pushed 80 % of their travel away from the jam for 1 s (estimate).
 // Published: L:DH8D_FCS_PITCH_DISC / _ROLL_DISC (0 / 1), L:DH8D_FCS_JAM (bit 0 pitch, bit 1 roll, bit 2 rudder: controls still jammed).
 static int lv_jam[2] = {-2, -2}, lv_disc[2] = {-1, -1}, lv_jamst = -1;
 static double g_frozen[2] = {NAN, NAN};
-static int lv_easym = -1, lv_sadv = -1;
+static int lv_easym = -1;
 static double g_asym_t = 0;
-static bool g_easym = false, g_sadv = false;
+static bool g_easym = false;
 bool fcs_disconnected() { return on(PITCH_DISC) || on(ROLL_DISC); }
 // pilot demand -> surface demand through the disconnect / jam logic
 static double split(int a, double want, double cur) {
@@ -364,7 +362,7 @@ static void init() {
   lv_in[0] = lv("DH8D_YOKE_IN_Y");
   lv_in[1] = lv("DH8D_YOKE_IN_X");
   lv_jam[0] = lv("DH8D_FAIL_PITCH_JAM"); lv_jam[1] = lv("DH8D_FAIL_ROLL_JAM");
-  lv_easym = lv("DH8D_FCS_ELEV_ASYM"); lv_sadv = lv("DH8D_FCS_SPLR_ADV");
+  lv_easym = lv("DH8D_FCS_ELEV_ASYM");
   lv_disc[0] = lv("DH8D_FCS_PITCH_DISC"); lv_disc[1] = lv("DH8D_FCS_ROLL_DISC"); lv_jamst = lv("DH8D_FCS_JAM");
   lv_nwsy = lv("DH8D_OPT_NWS_YAW"); lv_rjam = lv("DH8D_FAIL_RUD_JAM"); lv_rud_act = lv("DH8D_RUD_ACT"); lv_rud_in = lv("DH8D_YOKE_IN_Z"); lv_rud_scale = lv("DH8D_RUD_PEDAL_SCALE");
   lv_rud_rsoff = lv("DH8D_RUD_RESTRICT_OFF"); lv_rud_sync = lv("DH8D_RUD_SYNC_OFF");
@@ -409,9 +407,9 @@ static void update() {
   // behaviours gate the trim events on this flag
   lvs(lv_disc[0], on(PITCH_DISC) ? 1 : 0); lvs(lv_disc[1], on(ROLL_DISC) ? 1 : 0);
   lvs(lv_jamst, (lvg(lv_jam[0]) > 0.5 && !on(PITCH_DISC) ? 1 : 0) + (lvg(lv_jam[1]) > 0.5 && !on(ROLL_DISC) ? 2 : 0) + (g_ped_jam ? 4 : 0));
-  lvs(lv_easym, g_easym ? 1 : 0); lvs(lv_sadv, g_sadv ? 1 : 0);
+  lvs(lv_easym, g_easym ? 1 : 0);
   if (t <= 0) return;
-  if (ap || !g_watch) { g_easym = g_sadv = false; g_asym_t = 0; }
+  if (ap || !g_watch) { g_easym = false; g_asym_t = 0; }
   const double ias = S.ias;
   const double ra = roll_auth(t);                       // roll authority of the wheel
   lvs(lv_rollk, ap || !g_watch ? 1 : std::round(ra * 1000) / 1000);
@@ -491,7 +489,6 @@ static void update() {
     const bool diff = on(PITCH_DISC) && std::fabs(clamp1(g_flt[0] - damp_p) - other) > (ias > 185 ? 4.0 : 6.0) / 22.0;   // of 22 deg of elevator
     g_asym_t = diff ? g_asym_t + t : 0;
     g_easym = g_asym_t > 1.0;
-    g_sadv = on(ROLL_DISC) && !on(GUST_LOCK) && std::fabs(pilot(1)) > 50.0 / 70.0;
   }
   // actuator: k 10 / 9 per s, rate 3.5 / 4.5 per s
   // (ground roll above 60 kt: pitch rate 1.8 per s, so a snatched full pull still lifts the nose progressively)

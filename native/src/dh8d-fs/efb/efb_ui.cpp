@@ -31,9 +31,16 @@ static int QN = 0;
 static bool g_held = false;
 static float g_hx = 0, g_hy = 0;
 static double g_used = -9;
-void push_tap(float x, float y) { g_used = dh8::run_time(); if (QN < 16) Q[QN++] = {1, x, y, 0}; }
-void push_wheel(float x, float y, int n) { g_used = dh8::run_time(); if (n && QN < 16) Q[QN++] = {2, x, y, n}; }
-void set_held(bool h, float x, float y) { g_held = h; g_hx = x; g_hy = y; }
+void touch_clear() { g_used = dh8::run_time(); QN = 0; g_held = false; }              
+void push_tap(float x, float y) { if (SET.tab_hide) return; g_used = dh8::run_time(); if (QN < 16) Q[QN++] = {1, x, y, 0}; }
+void push_wheel(float x, float y, int n) { if (SET.tab_hide) return; g_used = dh8::run_time(); if (n && QN < 16) Q[QN++] = {2, x, y, n}; }
+void set_held(bool h, float x, float y) { g_held = h && !SET.tab_hide; g_hx = x; g_hy = y; }
+void screen_xy(float tx, float ty, float &x, float &y) { if (upright()) { x = SW - ty; y = tx; } else { x = tx; y = ty; } }   // upright: turned clockwise, the top of the texture is on the right
+void screen_turn(bool up) {
+  if (up == upright()) return;
+  SW = up ? FH : FW; SH = up ? FW : FH;
+  touch_clear(); shell_turned();
+}
 static void next_input() {
   INP.tap = false; INP.wheel = 0;
   INP.held = g_held; INP.hx = g_hx; INP.hy = g_hy;
@@ -45,8 +52,9 @@ static void next_input() {
   else { INP.wheel = e.n; INP.wx = e.x; INP.wy = e.y; }
 }
 
-void gauge_mouse(float x, float y, unsigned flags) {
+void gauge_mouse(float tx, float ty, unsigned flags) {
   static bool down = false;
+  float x, y; screen_xy(tx, ty, x, y);
   if (flags & MOUSE_LEFTSINGLE) return;   // arrives after the release: the press was already taken
   if (flags & MOUSE_LEFTDRAG) { if (!down) { down = true; push_tap(x, y); } set_held(true, x, y); return; }
   if (flags & MOUSE_LEFTRELEASE) { down = false; set_held(false, x, y); return; }
@@ -285,6 +293,14 @@ void b_quad_line(float x1, float y1, float x2, float y2, float w) {   // a thick
 #define BFLUSH() do { if (g_bon) batch_end(); } while (0)
 
 // ---- clip (local rect; always inside the window content clip) ------------------------------------------------------------
+static float g_dev[6] = {1, 0, 0, 1, 0, 0};                
+void scissor(NVGcontext *vg, float x, float y, float w, float h, bool inside) {   // screen px, y down. Set in the axes of the texture: the clip itself is never a turned one
+  float m[6]; nvgCurrentTransform(vg, m);
+  nvgResetTransform(vg); nvgTransform(vg, g_dev[0], g_dev[1], g_dev[2], g_dev[3], g_dev[4], g_dev[5]);
+  const float X = upright() ? y : x, Y = upright() ? x : SH - y - h, W = upright() ? h : w, H = upright() ? w : h;
+  if (inside) nvgIntersectScissor(vg, X, Y, W, H); else nvgScissor(vg, X, Y, W, H);
+  nvgResetTransform(vg); nvgTransform(vg, m[0], m[1], m[2], m[3], m[4], m[5]);
+}
 static void clip_set(bool on, float x, float y, float w, float h) {   // screen px
   BFLUSH();
   if (on && g_bclip) {
@@ -292,7 +308,7 @@ static void clip_set(bool on, float x, float y, float w, float h) {   // screen 
     x = fmaxf(x, g_bc[0]); y = fmaxf(y, g_bc[1]); w = fmaxf(0, x1 - x); h = fmaxf(0, y1 - y);
   } else if (!on && g_bclip) { on = true; x = g_bc[0]; y = g_bc[1]; w = g_bc[2]; h = g_bc[3]; }
   g_clip = on;
-  if (on) { g_cc[0] = x; g_cc[1] = y; g_cc[2] = w; g_cc[3] = h; dh8::g::clip(x, SH - y - h, w, h); }
+  if (on) { g_cc[0] = x; g_cc[1] = y; g_cc[2] = w; g_cc[3] = h; if (dh8::g::vg()) scissor(dh8::g::vg(), x, y, w, h, false); }
   else dh8::g::unclip();
   svg_clip_apply();
 }
@@ -454,9 +470,10 @@ bool button_t(float x, float y, float w, float h, const char *label, const char 
   add_hit(tag, x, y, w, h);
   return tapped(x, y, w, h);
 }
-bool toggle(float x, float y, float w, const char *label, bool on, bool enabled) {
+bool toggle(float x, float y, float w, const char *label, bool on, bool enabled, float size) {
   const Pal &p = P();
-  text(x, y + 40, label, 30, enabled ? p.text : p.sub);
+  const float room = w - 96 - 10, tw = text_w(label, size), fs = tw > room && room > 0 ? std::fmax(20, size * room / tw) : size;   // a long label gets smaller, never runs under the switch
+  text(x, y + 40, label, fs, enabled ? p.text : p.sub);
   const float sx = x + w - 96, sy = y + 10;
   if (on) { rrect(sx, sy, 96, 44, 22, enabled ? p.accent : p.line); circle(sx + 74, sy + 22, 12, p.accent_txt); }
   else { rframe(sx + 1.5f, sy + 1.5f, 93, 41, 20.5f, enabled ? p.text : p.sub, 3); circle(sx + 22, sy + 22, 12, enabled ? p.text : p.sub); }
@@ -604,15 +621,18 @@ void gauge_draw(NVGcontext *vg, int w, int h) {
   }
   g_vg = vg;
   charts_context(vg);
-  dh8::g::begin(vg, 1, w > 0 ? w : (int)SW, h > 0 ? h : (int)SH, SW, SH);
+  dh8::g::begin(vg, 1, w > 0 ? w : (int)FW, h > 0 ? h : (int)FH, FW, FH);
+  nvgCurrentTransform(vg, ui::g_dev);
+  const uint64_t key = ((uint64_t)w << 32) | ((uint64_t)upright() << 31) | (unsigned)h;
   if (g_held) g_used = dh8::run_time();
-  const double per = dh8::run_time() - g_used < 1.5 || QN > 0 ? 0 : 0.12;
-  if (dh8::g::cache_send(46, per, ((uint64_t)w << 32) | (unsigned)h)) { dh8::g::end(); return; }
-  dh8::g::cache_begin(46, ((uint64_t)w << 32) | (unsigned)h);
+  const double per = dh8::run_time() - g_used < 1.5 || QN > 0 ? 0 : SET.tab_hide ? 2.0 : 0.12;
+  if (dh8::g::cache_send(46, per, key)) { dh8::g::end(); return; }
+  dh8::g::cache_begin(46, key);
   nvgSave(vg);
   nvgGlobalCompositeOperation(vg, NVG_COPY);
-  nvgBeginPath(vg); nvgRect(vg, 0, 0, SW, SH); nvgFillColor(vg, nvgRGBAf(0, 0, 0, 1)); nvgFill(vg);
+  nvgBeginPath(vg); nvgRect(vg, 0, 0, FW, FH); nvgFillColor(vg, nvgRGBAf(0, 0, 0, 1)); nvgFill(vg);
   nvgRestore(vg);
+  if (upright()) nvgTransform(vg, 0, 1, -1, 0, FW, 0);   // screen x right, y up -> texture
   HITN = 0; ui::pictures++;
   next_input();
   ui::view_reset(); ui::base_clip(0, 0, 0, 0); ui::g_input_on = true;
@@ -692,7 +712,7 @@ __attribute__((visibility("default"), export_name("dh8defb_smoke_demo"))) void d
 __attribute__((visibility("default"), export_name("dh8defb_smoke_svg"))) void dh8defb_smoke_svg(int start) {
   using namespace dh8d::efb::ui;
   if (start) { g_svg = true; g_svgn = 0; g_svgclip = 0; g_svgdepth = 0;
-    svgf("<svg xmlns='http://www.w3.org/2000/svg' width='1536' height='1024' viewBox='0 0 1536 1024'><rect width='1536' height='1024' fill='black'/>\n"); }
+    svgf("<svg xmlns='http://www.w3.org/2000/svg' width='%.0f' height='%.0f' viewBox='0 0 %.0f %.0f'><rect width='%.0f' height='%.0f' fill='black'/>\n", dh8d::efb::SW, dh8d::efb::SH, dh8d::efb::SW, dh8d::efb::SH, dh8d::efb::SW, dh8d::efb::SH); }
   else { if (g_svgdepth) svgf("</g>\n"); svgf("</svg>\n"); g_svg = false; }
 }
 __attribute__((visibility("default"), export_name("dh8defb_smoke_svg_ptr"))) const char *dh8defb_smoke_svg_ptr() { return dh8d::efb::ui::g_svgb; }
@@ -724,7 +744,7 @@ __attribute__((visibility("default"), export_name("dh8defb_smoke_cfg"))) void dh
     dh8d::efb::Settings &s = dh8d::efb::SET;
     s.sb_id[0] = 0; s.units_lb = 0; s.def_state = -1; s.dark = 0; s.bright = 1; s.pax_kg = 84; s.bag_kg = 13; s.rnd_fail = 0; s.wt_var = 2;
     s.baro_in = 0; s.bright_auto = 0; s.wallpaper = 5; s.accent = 2; s.vol_all = s.vol_eng = s.vol_env = 1; s.sync_baro = s.sync_lights = s.sync_mins = 0; s.cab_enable = 1; s.cab_cover = 0; s.cab_pack[0] = 0; s.cab_warm = 0; s.cab_accent[0] = 0; s.cab_acc_lvl = 0.7; s.cab_mus_auto = 1; s.cab_mus = 1; s.cab_mus_vol = 0.5; s.nws_yaw = 0; s.pos_sec = 0;
-    s.rnd_excl = 0; s.rnd_multi = 0; s.fail_instr = 0; s.fail_escal = 0;
+    s.tab_up = 0; s.rnd_excl = 0; s.rnd_multi = 0; s.fail_instr = 0; s.fail_escal = 0;
     dh8d::thr::defaults(); dh8d::clv::defaults();
   }
   char l[256]; int k = 0;

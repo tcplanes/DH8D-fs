@@ -22,7 +22,7 @@ static void update() {
   const bool pwr = eqp(EQ_WXR);
   const int sel = (int)clamp(std::lround(ctl(WX_MODE)), 0, 4);
   const bool on_now = pwr && sel != 0;
-  if (on_now && !was_on) WXR.warm_t = warm && off_t < 1 ? 6 : 90;
+  if (on_now && !was_on) WXR.warm_t = warm && off_t < 1 ? 6 : 60;
   was_on = on_now; tm += dt();
   if (on_now) { WXR.warm_t = std::fmax(0, WXR.warm_t - dt()); warm = warm || WXR.warm_t <= 0; if (WXR.warm_t <= 0) off_t = 0; }
   else { off_t += dt(); if (off_t >= 1) warm = false; }

@@ -9,6 +9,7 @@
 #include "../rec.h"
 #include "../sys.h"
 #include "efb.h"
+#include "../walk.h"
 #include "../../core/core_int.h"
 #include "../../sys/misc/work_file.h"
 
@@ -165,7 +166,7 @@ void state_apply(int which) {
   }
   g_i = 0; g_t = 0; g_phase = 0; g_kind = which; g_miss = 0;
   S.di.tcas[0] = S.di.tcas[1] = true;     // every state starts with the traffic on both navigation displays
-  if (which != ST_COLD) cold_clear();     // these states are an aircraft that has been running
+  if (which != ST_COLD) { cold_clear(); walk::clear(); }     // these states are an aircraft that has been running
   { int n = 0; for (int i = 0; i < CB_COUNT; i++) if (!cb_in(i)) { cb_set(i, true); n++; } if (n) dh8::log("efb: state job pushed %d circuit breakers in", n); }
   std::snprintf(g_msg, sizeof g_msg, "%s", kStateName[which]);
   dh8::log("efb: state job %s (%d steps)", kStateName[which], g_n);

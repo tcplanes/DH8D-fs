@@ -448,7 +448,7 @@ static const char *reason(int id) {
     case W_TOUCHED_RUNWAY: return "tail or nose struck the runway";
     case W_ENG1_OIL_PRESS: case W_ENG2_OIL_PRESS: return "oil pressure below the minimum";
     case W_ENG1_FADEC_FAIL: case W_ENG2_FADEC_FAIL: return "both FADEC channels lost";
-    case W_STBY_BAT_HOT: case W_AUX_BAT_HOT: case W_MAIN_BAT_HOT: return "battery above 65 C";
+    case W_STBY_BAT_HOT: case W_AUX_BAT_HOT: case W_MAIN_BAT_HOT: return "battery above 71 C";
     case W_FUSELAGE_DOORS: return "a door is not closed and locked";
     default: return "";
   }

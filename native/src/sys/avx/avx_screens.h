@@ -35,7 +35,7 @@ const fms::View &fms_cdu_view(int unit);
 int fms_cdu_serial(int unit);   // ++ when the view content changed (GFX may skip identical frames)
 
 struct MfdNavaid { char id[8]; double lat, lon, d, freq; };   // d = NM from the aircraft (sorted ascending)
-enum { MFD_TNX = 48, MFD_TNY = 36, MFD_TC = 16 };
+enum { MFD_TNX = 48, MFD_TNY = 36, MFD_TC = 16 };              // terrain cells (16 px, row 0 = bottom, as the y)
 struct MfdLeg { int k; int p0, n; };                         // route leg ending at FPL item k (1-based): pts[p0 .. p0+n) lat/lon pairs
 enum { MFD_MAX_LEGS = 160, MFD_MAX_PTS = 6000 };
 struct MfdScreen {

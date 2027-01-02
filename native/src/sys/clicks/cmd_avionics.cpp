@@ -12,7 +12,7 @@ namespace clicks {
 #define HND(name) static void name(Phase phase, double duration, void *ud)
 #define UNUSED (void)duration; (void)ud
 
-static D a_show_gns;
+static D a_show_fms;
 static double lua_mod(double a, double b) { return a - std::floor(a / b) * b; }
 
 static const char *KEYS[63];
@@ -64,7 +64,7 @@ static double nav_src_last = -1;
 static const bool FMS2_ON = true;
 
 static void key_press(int unit, const char *name) {
-  if (get(a_show_gns) != 4) return;
+  if (get(a_show_fms) != 4) return;
   if (unit == 2 && !FMS2_ON) return;
   int i = key_index(name);
   FmsUnit &u = unit == 2 ? U2 : U1;
@@ -125,12 +125,12 @@ static void fms_update(double dt) {
     }
     nav_src_last = ns;
   }
-  bool on = get(a_show_gns) == 4;
+  bool on = get(a_show_fms) == 4;
   anim_unit(U1, dt, on);
   if (FMS2_ON) anim_unit(U2, dt, on);
 }
 static void fms_init() {
-  a_show_gns = dref("dh8/custom/anim/show_gns");
+  a_show_fms = dref("dh8/custom/anim/show_fms");
   build_keys();
   memset(&U1, 0, sizeof U1); memset(&U2, 0, sizeof U2);
   U1.key_anim = darr("dh8/custom/fms/key_anim");
@@ -202,7 +202,7 @@ const int MFD_MENU_N = 16;
 const int MFD_RANGES_N = 7;
 static const int DF_N = 24;
 static const int DF_DEFAULT[8] = {0, 1, 3, 6, 4, 7, 8, 9};   // UTC ETA SAT ISA OAT TGT VSR TODV in DF_ORDER
-static D m_power, m_brt, m_wxi, m_pop, m_rng, m_arc, m_wx, m_terr, m_traf, m_bus, m_gps, w_kav_mode, w_range;
+static D m_power, m_brt, m_wxi, m_pop, m_rng, m_arc, m_wx, m_terr, m_traf, m_bus, m_gps, w_asel_mode, w_range;
 static const char *MFD_KEYS[17] = {"left_1", "left_2", "left_3", "left_4", "wx", "terr", "traf", "nav", "arc_360",
                                    "ext", "menu", "sel", "up", "down", "test", "dim", "bright"};
 static const char *const MKA = "dh8/custom/mfd/key_anim";   // 17 elements (arr_set: generated size is 1)
@@ -252,7 +252,7 @@ static void menu_sel(int cur) {
 }
 static void wxr_range(int d);
 static void mfd_key_base(const char *k) {
-  if (get(a_show_gns) != 4) return;
+  if (get(a_show_fms) != 4) return;
   log("MFD key %s (on %d boot %.0f ack %d page %d inset %d wx %.0f menu %d)", k, (int)M.on, M.boot, (int)M.boot_ack, M.page, (int)M.inset, get(m_wx), (int)M.menu);
   if (participant()) return;
   if (!strcmp(k, "dim")) { set(m_brt, clampd(get(m_brt) - 0.08, 0.1, 1)); return; }
@@ -315,7 +315,7 @@ HND(mfd_key) {
   (void)duration;
   int i = (int)(intptr_t)ud;
   if (phase == 0) {
-    if (get(a_show_gns) == 4) { mk_min[i] = MKEY_MIN_DOWN; mk_held[i] = 0; }
+    if (get(a_show_fms) == 4) { mk_min[i] = MKEY_MIN_DOWN; mk_held[i] = 0; }
     mfd_key_base(MFD_KEYS[i]);
   } else if (phase == 2) mk_held[i] = -1;
 }
@@ -325,7 +325,7 @@ static void mfd_off() {
   for (int i = 0; i < 17; i++) { mk_anim[i] = 0; mk_held[i] = -1; mk_min[i] = 0; arr_set(MKA, i, 0); }
 }
 static void mfd_update(double dt) {
-  if (get(a_show_gns) != 4) { if (M.on) mfd_off(); return; }
+  if (get(a_show_fms) != 4) { if (M.on) mfd_off(); return; }
   for (int i = 0; i < 17; i++) {
     double hm = mk_min[i];
     if (hm > 0) { hm -= dt; if (hm <= 0) hm = 0; mk_min[i] = hm; }
@@ -354,7 +354,7 @@ static void mfd_init() {
   m_terr = dref("dh8/custom/mfd/terr");
   m_traf = dref("dh8/custom/mfd/traf");
   m_bus = dref("dh8/custom/elec/bus27_volt_right");
-  m_gps = dref("dh8/custom/switchers/ovhd/kln_on");
+  m_gps = dref("dh8/custom/switchers/ovhd/fmsu_on");
 
   void (*sp)(int) = M.step_plan;
   bool (*fd)() = M.fms_dual;
@@ -378,15 +378,16 @@ static void mfd_init() {
 }
 CLICKS_PART(cmd_mfd, 310, mfd_init, mfd_update)
 
-static KavState K;
-KavState &kav_state() { return K; }
+// ================================================ altitude preselector ================================================
+static AselState K;
+AselState &asel_state() { return K; }
 static const double HPA_PER_INHG = 33.8639;
-static D k_bus27, k_uvid_on, k_kav_sw, k_kontur_on, k_baro_inhg, k_baro_unit, k_sel_alt, k_sel_vs, k_alt_armed,
-    k_vs_bug_on, k_kav_mode, k_rot[4];
+static D k_bus27, k_baralt_on, k_asel_sw, k_wxrb_on, k_baro_inhg, k_baro_unit, k_sel_alt, k_sel_vs, k_alt_armed,
+    k_vs_bug_on, k_asel_mode, k_rot[4];
 enum { BARO_OUTER, BARO_INNER, SEL_OUTER, SEL_INNER };
-static bool kav_powered() {
-  bool sw = (get(k_kontur_on) == 1 && get(k_uvid_on) == 1) || (get(k_kontur_on) != 1 && get(k_kav_sw) > 0.5);
-  return get(a_show_gns) >= 3 && get(k_bus27) > 13 && sw;
+static bool asel_powered() {
+  bool sw = (get(k_wxrb_on) == 1 && get(k_baralt_on) == 1) || (get(k_wxrb_on) != 1 && get(k_asel_sw) > 0.5);
+  return get(a_show_fms) >= 3 && get(k_bus27) > 13 && sw;
 }
 static void knob_anim(int k, double dir) { set(k_rot[k], lua_mod(get(k_rot[k]) + dir * 15, 360)); }
 static void baro_step(double inhg_step, double hpa_step) {
@@ -409,9 +410,9 @@ static void sel_step(double alt_step, double vs_step) {
   } else set(k_sel_alt, std::fmax(-1000, std::fmin(50000, get(k_sel_alt) + alt_step)));
 }
 typedef void (*KavFn)();
-HND(kav_cmd) {
+HND(asel_cmd) {
   (void)duration;
-  if (phase == 0 && get(a_show_gns) >= 3) ((KavFn)ud)();
+  if (phase == 0 && get(a_show_fms) >= 3) ((KavFn)ud)();
 }
 static void k_baro_outer_up() { baro_step(0.10, 10); knob_anim(BARO_OUTER, 1); }
 static void k_baro_outer_dn() { baro_step(-0.10, -10); knob_anim(BARO_OUTER, -1); }
@@ -444,10 +445,10 @@ static void k_alt_key() {
   K.outside_1000 = true;
 }
 static void k_vs_key() { set(k_vs_bug_on, 1 - get(k_vs_bug_on)); }
-// the display (digits, annunciators, alerter) is the KAV system
-static void kav_update(double dt) {
-  set(k_kav_mode, get(a_show_gns) >= 3 ? 1 : 0);
-  if (!kav_powered()) {
+// the display (digits, annunciators, alerter) is the preselector system
+static void asel_update(double dt) {
+  set(k_asel_mode, get(a_show_fms) >= 3 ? 1 : 0);
+  if (!asel_powered()) {
     K.was_powered = false;
     K.test_timer = 0; K.da_timer = 0; K.push_wait = -1;
     return;
@@ -476,57 +477,58 @@ static void kav_update(double dt) {
     if (K.vs_select_timer <= 0) K.vs_select = false;
   }
 }
-static void kav_init() {
+static void asel_init() {
   k_bus27 = dref("dh8/custom/elec/bus27_volt_left");
-  k_uvid_on = dref("dh8/custom/switchers/ovhd/uvid_on");
-  k_kav_sw = dref("sim/custom/switchers/ovhd/groza_1");
-  k_kontur_on = dref("dh8/custom/b2/kontur_on");
-  k_baro_inhg = dref("dh8/custom/kav/baro_inhg");
-  k_baro_unit = dref("dh8/custom/kav/baro_unit");
-  k_sel_alt = dref("dh8/custom/kav/sel_alt");
-  k_sel_vs = dref("dh8/custom/kav/sel_vs");
-  k_alt_armed = dref("dh8/custom/kav/alt_armed");
-  k_vs_bug_on = dref("dh8/custom/kav/vs_bug_on");
-  k_kav_mode = dref("dh8/custom/anim/kav_mode");
-  k_rot[BARO_OUTER] = dref("dh8/custom/kav/baro_outer_rot");
-  k_rot[BARO_INNER] = dref("dh8/custom/kav/baro_inner_rot");
-  k_rot[SEL_OUTER] = dref("dh8/custom/kav/sel_outer_rot");
-  k_rot[SEL_INNER] = dref("dh8/custom/kav/sel_inner_rot");
+  k_baralt_on = dref("dh8/custom/switchers/ovhd/baralt_on");
+  k_asel_sw = dref("sim/custom/switchers/ovhd/wxrsw_1");
+  k_wxrb_on = dref("dh8/custom/b2/wxrb_on");
+  k_baro_inhg = dref("dh8/custom/asel/baro_inhg");
+  k_baro_unit = dref("dh8/custom/asel/baro_unit");
+  k_sel_alt = dref("dh8/custom/asel/sel_alt");
+  k_sel_vs = dref("dh8/custom/asel/sel_vs");
+  k_alt_armed = dref("dh8/custom/asel/alt_armed");
+  k_vs_bug_on = dref("dh8/custom/asel/vs_bug_on");
+  k_asel_mode = dref("dh8/custom/anim/asel_mode");
+  k_rot[BARO_OUTER] = dref("dh8/custom/asel/baro_outer_rot");
+  k_rot[BARO_INNER] = dref("dh8/custom/asel/baro_inner_rot");
+  k_rot[SEL_OUTER] = dref("dh8/custom/asel/sel_outer_rot");
+  k_rot[SEL_INNER] = dref("dh8/custom/asel/sel_inner_rot");
   K = {};
   K.push_wait = -1; K.outside_1000 = true; K.std_saved = 29.92;
   // at load: 1013 hPa
   set(k_baro_unit, 1);
   set(k_baro_inhg, 1013 / 33.8639);
   struct { const char *n; KavFn f; int line; } T[] = {
-      {"dh8/custom/kav/baro_outer_up", k_baro_outer_up, 132}, {"dh8/custom/kav/baro_outer_dn", k_baro_outer_dn, 133},
-      {"dh8/custom/kav/baro_inner_up", k_baro_inner_up, 134}, {"dh8/custom/kav/baro_inner_dn", k_baro_inner_dn, 135},
-      {"dh8/custom/kav/baro_push", k_baro_push, 136},         {"dh8/custom/kav/unit", k_unit, 146},
-      {"dh8/custom/kav/sel_outer_up", k_sel_outer_up, 156},   {"dh8/custom/kav/sel_outer_dn", k_sel_outer_dn, 157},
-      {"dh8/custom/kav/sel_inner_up", k_sel_inner_up, 158},   {"dh8/custom/kav/sel_inner_dn", k_sel_inner_dn, 159},
-      {"dh8/custom/kav/sel_pull", k_sel_pull, 160},           {"dh8/custom/kav/alt_key", k_alt_key, 168},
-      {"dh8/custom/kav/vs_key", k_vs_key, 174},
+      {"dh8/custom/asel/baro_outer_up", k_baro_outer_up, 132}, {"dh8/custom/asel/baro_outer_dn", k_baro_outer_dn, 133},
+      {"dh8/custom/asel/baro_inner_up", k_baro_inner_up, 134}, {"dh8/custom/asel/baro_inner_dn", k_baro_inner_dn, 135},
+      {"dh8/custom/asel/baro_push", k_baro_push, 136},         {"dh8/custom/asel/unit", k_unit, 146},
+      {"dh8/custom/asel/sel_outer_up", k_sel_outer_up, 156},   {"dh8/custom/asel/sel_outer_dn", k_sel_outer_dn, 157},
+      {"dh8/custom/asel/sel_inner_up", k_sel_inner_up, 158},   {"dh8/custom/asel/sel_inner_dn", k_sel_inner_dn, 159},
+      {"dh8/custom/asel/sel_pull", k_sel_pull, 160},           {"dh8/custom/asel/alt_key", k_alt_key, 168},
+      {"dh8/custom/asel/vs_key", k_vs_key, 174},
   };
   static char where[16][64];
   int i = 0;
   for (auto &t : T) {
-    cmd(t.n, kav_cmd, (void *)t.f);
+    cmd(t.n, asel_cmd, (void *)t.f);
     snprintf(where[i], sizeof where[i], "", t.line);
     note(t.n, "cmd", where[i]);
     i++;
   }
-  note("dh8/custom/kav/baro_push", "timer", "");
+  note("dh8/custom/asel/baro_push", "timer", "");
 }
-CLICKS_PART(cmd_kav, 320, kav_init, kav_update)
+CLICKS_PART(cmd_asel, 320, asel_init, asel_update)
 
+// ================================================ WX radar (wxr) ==============================================
 static D w_model, w_mode, w_tilt, w_gain, w_brt, w_stab, w_knob, w_disp, w_trk, w_trk_on;
 struct WxCmd { void (*fn)(); bool any; };
 HND(wxr_cmd) {
   (void)duration;
   WxCmd *c = (WxCmd *)ud;
-  if (phase == 0 && (c->any || get(w_kav_mode) == 1)) c->fn();
+  if (phase == 0 && (c->any || get(w_asel_mode) == 1)) c->fn();
 }
-static void wxr_range(int d) {   // mfd wx_cmd("range_up" / "range_dn"): the command, i.e. with its kav_mode gate
-  if (get(w_kav_mode) != 1) return;
+static void wxr_range(int d) {   // mfd wx_cmd("range_up" / "range_dn"): the command, i.e. with its asel_mode gate
+  if (get(w_asel_mode) != 1) return;
   if (d > 0) set(w_range, std::fmin(5, get(w_range) + 1));
   else set(w_range, std::fmax(0, get(w_range) - 1));
 }
@@ -551,7 +553,7 @@ static void wx_nav() {}
 static void wx_trk_left() { if (get(w_trk_on) == 0) set(w_trk_on, 1); else set(w_trk, clampd(get(w_trk) - 2, -60, 60)); }
 static void wx_trk_right() { if (get(w_trk_on) == 0) set(w_trk_on, 1); else set(w_trk, clampd(get(w_trk) + 2, -60, 60)); }
 static void wxr_init() {
-  w_kav_mode = dref("dh8/custom/anim/kav_mode");
+  w_asel_mode = dref("dh8/custom/anim/asel_mode");
   w_model = dref("dh8/custom/wxr/model");
   w_mode = dref("dh8/custom/wxr/mode");
   w_range = dref("dh8/custom/wxr/range");

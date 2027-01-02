@@ -15,6 +15,15 @@ extern int TOAST_N;
 
 enum { TASKBAR_H = 60, TITLE_H = 46, CAP_W = 58 };
 static float desk_h() { return SH - TASKBAR_H; }
+static float g_page_h = FH - 64;
+void app_page(float h) { g_page_h = upright() && h > FH - 64 ? h : FH - 64; }
+float app_bottom() { return 64 + g_page_h; }
+// part of the 1536 wide page frame that fills the width of the window. Upright: pages that lay themselves out for a narrow screen
+static void app_frame(int p, float &x0, float &w) {
+  x0 = 0; w = FW;
+  if (upright() && p == P_CHARTS) w = FH;
+  if (upright() && p == P_KNEE) { x0 = 216; w = 1104; }
+}
 
 struct Th { Col text, text2, text3, win_bg, title, title_in, bar, bar_sel, start_bg, red, white, lime, sage, forest, paper; };
 static Th T;
@@ -176,6 +185,10 @@ static void glyph(int g, float x, float y, float s, Col c, Col bg = Col{0, 0, 0,
       B.L(0.5f, 0.2f, 0.92f, 0.2f); B.O(-0.55f, 0.62f, 0.18f); B.O(0.25f, 0.62f, 0.18f); break;
     case G_CHEV_D: B.L(-0.55f, -0.2f, 0, 0.35f); B.L(0, 0.35f, 0.55f, -0.2f); break;
     case G_CHEV_U: B.L(-0.55f, 0.2f, 0, -0.35f); B.L(0, -0.35f, 0.55f, 0.2f); break;
+    case G_TURN_UP: case G_TURN_DN:   // the tablet in its other position and a turning arrow
+      if (g == G_TURN_UP) B.R(-0.85f, -0.5f, 0.0f, 0.85f, 0.12f); else B.R(-0.9f, 0.05f, 0.4f, 0.85f, 0.12f);
+      B.A(0.1f, 0.0f, 0.68f, g == G_TURN_UP ? -75.f : -110.f, g == G_TURN_UP ? 75.f : 110.f);
+      { const float t3[6] = {cx + 0.55f * r, cy - 0.02f * r, cx + 1.01f * r, cy - 0.02f * r, cx + 0.78f * r, cy + 0.36f * r}; b_poly(t3, 3); } break;
     case G_MINUS: B.L(-0.55f, 0, 0.55f, 0); break;
     case G_PLUS: B.L(-0.55f, 0, 0.55f, 0); B.L(0, -0.55f, 0, 0.55f); break;
     default: break;
@@ -355,6 +368,7 @@ void shell_input() {
     }
   }
 }
+void shell_turned() { DRG.kind = 0; g_press_layer = -1; SHL.start = SHL.power = SHL.bright = SHL.vol = SHL.tview = false; }
 static void drag_start(int kind, int p) {
   float x, y, w, h; win_rect(p, x, y, w, h);
   W[p].r[0] = x / SW; W[p].r[1] = y / desk_h(); W[p].r[2] = w / SW; W[p].r[3] = h / desk_h();
@@ -426,9 +440,9 @@ void draw_app(int p) {
 
 static Col lerpc(Col a, Col b, float t) { return Col{a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1}; }
 const char *wallpaper_name(int k) { static const char *const N[6] = {"", "Dusk runway", "Night runway", "Day runway", "Plain forest", "Blueprint"}; return k >= 1 && k <= 5 ? N[k] : ""; }
-static void wallpaper_k(int k) {   // ~10 render calls (gradients + batched shapes)
+static void wallpaper_k(int k, const float SW, const float SH) {   // in a screen of this size; ~10 render calls (gradients + batched shapes)
   const float H = SH, hz = H * 0.60f;
-  if (k == 5) { rect(0, 0, SW, H, rgb(0x1F3A2C)); picture("extra/efb/wall_blueprint.jpg", 0, 0, SW, H); return; }   // tools/efb_wall.py; its own green until it is loaded
+  if (k == 5) { rect(0, 0, SW, H, rgb(0x1F3A2C)); picture(H > SW ? "extra/efb/wall_blueprint_up.jpg" : "extra/efb/wall_blueprint.jpg", 0, 0, SW, H); return; }   // tools/efb_wall.py; its own green until it is loaded
   if (k == 4) { grad_rect(0, 0, SW, H, rgb(0x1F3B2D), rgb(0x10201A)); q_logo(SW - 196, 70, 120, alpha(T.lime, 0.16f)); text(SW - 136, 222, "tcplanes", 22, alpha(T.paper, 0.35f), C, true); return; }
   static const unsigned K[4][5] = {{0x0B1711, 0x24493A, 0x5E8C6C, 0x1A3327, 0x0C1913}, {0x02060A, 0x0A1620, 0x1C3442, 0x0A1410, 0x040A08},
                                    {0x3B7FC4, 0x8CC1E8, 0xDCEBF2, 0x4F7A45, 0x2E4A2A}};
@@ -470,8 +484,8 @@ static void wallpaper_k(int k) {   // ~10 render calls (gradients + batched shap
   q_logo(SW - 196, 70, 120, alpha(T.lime, 0.16f));
   text(SW - 136, 222, "tcplanes", 22, alpha(T.paper, 0.35f), C, true);
 }
-static void wallpaper() { wallpaper_k(SET.wallpaper); }
-void wallpaper_draw(int k) { wallpaper_k(k); }
+static void wallpaper() { wallpaper_k(SET.wallpaper, SW, SH); }
+void wallpaper_draw(int k) { wallpaper_k(k, FW, FH); }
 
 // ---- boot / shutdown ------------------------------------------------------------------------------------------------------------
 static void spinner(float cx, float cy, float r, Col c) {
@@ -501,10 +515,10 @@ static void draw_desktop_icons() {   // drawn in passes so same-colour parts sha
   const int rows = (int)fmaxf(1, std::floor((desk_h() - 16) / ch) - 1);
   struct Item { int kind, page; float x, y; const char *title; };   // kind 0 app, 2 theme (no recycle bin)
   Item it[24]; int n = 0;
-  it[n++] = {0, P_SET, 0, 0, page_title(P_SET)};
+  it[n++] = {2, 0, 0, 0, SET.dark ? "Light mode" : "Dark mode"};   // first slot; Settings stands alone in the bottom left corner
   for (int i = 0; i < NAPP; i++) if (APPS[i].page != P_SET && app_shown(APPS[i])) it[n++] = {0, APPS[i].page, 0, 0, page_title(APPS[i].page)};
   const int nl = n;
-  it[n++] = {2, 0, 0, 0, SET.dark ? "Light mode" : "Dark mode"};
+  it[n++] = {0, P_SET, 0, 0, page_title(P_SET)};
   const float by = 12 + rows * ch;
   for (int k = 0; k < n; k++) {
     if (k < nl) { it[k].x = 10 + (k / rows) * cw; it[k].y = 12 + (k % rows) * ch; }
@@ -558,7 +572,7 @@ static void draw_desktop_icons() {   // drawn in passes so same-colour parts sha
 }
 
 // ---- windows ---------------------------------------------------------------------------------------------------------------------
-static float APP_CLIENT[4] = {0, 64, SW, SH - 124};
+static float APP_CLIENT[4] = {0, 64, FW, FH - 124};
 void app_client(float &x, float &y, float &w, float &h) { x = APP_CLIENT[0]; y = APP_CLIENT[1]; w = APP_CLIENT[2]; h = APP_CLIENT[3]; }
 static void draw_window(int p, bool focused) {
   float x, y, w, h;
@@ -593,13 +607,15 @@ static void draw_window(int p, bool focused) {
   std::snprintf(tag, sizeof tag, "title:%s", name);
   if (hit(x, y, w - 3 * CAP_W, TITLE_H, tag) && !maxed) drag_start(1, p);
   if (!maxed) rframe(x, y, w, h, 0, focused ? alpha(T.sage, 0.95f) : rgba(0.6f, 0.6f, 0.6f, 0.6f), 1);
-  // content: the app's 1536 x 960 design frame, letterboxed (top aligned, centred horizontally)
+  // content: the app's 1536 x 960 design frame, letterboxed (top aligned, centred horizontally); upright the page may be higher (app_bottom)
   const float cx = x, cy = y + TITLE_H, cw = w, chh = h - TITLE_H;
-  const float s = fminf(cw / SW, chh / (SH - 64));
+  float fx, fw; app_frame(p, fx, fw);
+  const float s = fminf(cw / fw, chh / (FH - 64));
+  app_page(chh / s);
   APP_CLIENT[0] = cx; APP_CLIENT[1] = cy; APP_CLIENT[2] = cw; APP_CLIENT[3] = chh;
   base_clip(cx, cy, cw, chh);
-  view(cx + (cw - SW * s) / 2, cy - 64 * s, s);
-  rect(-SW, 64, 3 * SW, SH, p == P_SYS ? st::K.bg : P().bg);   // letterbox in the app's own background (Systems is dark)
+  view(cx + (cw - fw * s) / 2 - fx * s, cy - 64 * s, s);
+  rect(-FW, 64, 3 * FW, fmaxf(FH, app_bottom()), p == P_SYS ? st::K.bg : P().bg);   // letterbox in the app's own background (Systems is dark)
   draw_app(p);
   view_reset();
   base_clip(0, 0, 0, 0);
@@ -621,15 +637,18 @@ static void draw_taskbar() {
   if (SHL.start) rect(0, y, 64, TASKBAR_H, T.bar_sel);
   q_logo(18, y + 16, 28, SHL.start ? T.lime : T.white);
   if (hit(0, y, 64, TASKBAR_H, "Start")) { SHL.start = !SHL.start; SHL.power = false; SHL.bright = SHL.vol = false; SHL.tview = false; }
-  const float sx = 64, sw = 300;
-  rect(sx, y + 8, sw, TASKBAR_H - 16, rgba(0.95f, 0.95f, 0.95f, 0.95f));
-  glyph(G_SEARCH, sx + 12, y + 18, 24, rgba(0.38f, 0.38f, 0.40f));
-  tc(sx + 46, y + TASKBAR_H / 2, "Type here to search", 19, false, L, rgba(0.38f, 0.38f, 0.40f));
+  const bool wide = SW > 1200;
+  const float sx = 64, sw = wide ? 300 : 54;
+  if (wide) {
+    rect(sx, y + 8, sw, TASKBAR_H - 16, rgba(0.95f, 0.95f, 0.95f, 0.95f));
+    glyph(G_SEARCH, sx + 12, y + 18, 24, rgba(0.38f, 0.38f, 0.40f));
+    tc(sx + 46, y + TASKBAR_H / 2, "Type here to search", 19, false, L, rgba(0.38f, 0.38f, 0.40f));
+  } else glyph(G_SEARCH, sx + 14, y + 17, 26, T.white);
   if (hit(sx, y, sw, TASKBAR_H, "Search")) { SHL.start = true; SHL.power = false; SHL.bright = SHL.vol = false; SHL.tview = false; }
   const float tvx = sx + sw;
   if (SHL.tview) rect(tvx, y, 54, TASKBAR_H, T.bar_sel);
   if (hit(tvx, y, 54, TASKBAR_H, "Task View")) { SHL.tview = !SHL.tview; SHL.start = false; SHL.bright = SHL.vol = false; }
-  // tray, right to left: show-desktop strip, notifications, clock, battery, brightness
+  // tray, right to left: show-desktop strip, notifications, clock, battery, brightness, sound, rotate
   float rx = SW - 10;
   rect(rx, y, 10, TASKBAR_H, rgba(1, 1, 1, 0.04f)); rect(rx, y + 12, 1, TASKBAR_H - 24, rgba(1, 1, 1, 0.25f));
   if (hit(rx, y, 10, TASKBAR_H, "< Home")) {   // show desktop
@@ -656,6 +675,10 @@ static void draw_taskbar() {
   const float vol_x = rx;
   { const int n = wheel(rx, y, 44, TASKBAR_H); if (n) { SET.vol_all = clamp(std::floor(SET.vol_all * 20 + 0.5 + n) / 20, 0, 1); save_settings(); } }
   if (hit(rx, y, 44, TASKBAR_H, "Volume")) { SHL.vol = !SHL.vol; SHL.bright = SHL.start = SHL.tview = false; }
+  rx -= 44;
+  const float turn_x = rx;
+  if (pressing(rx, y, 44, TASKBAR_H)) rect(rx, y, 44, TASKBAR_H, T.bar_sel);
+  if (hit(rx, y, 44, TASKBAR_H, "Rotate")) { SET.tab_up = !SET.tab_up; SHL.vol = SHL.bright = SHL.start = SHL.tview = false; save_settings(); }   // efb_core.cpp moves the tablet
   // white tray glyphs: one call
   batch_begin(T.white, glyph_lw(28), T.white);
   glyph(G_TASK, tvx + 13, y + 16, 28, T.white);
@@ -663,6 +686,7 @@ static void draw_taskbar() {
   glyph(G_BATT, batt_x + 4, y + 16, 28, T.white);
   glyph(G_SUN, sun_x + 8, y + 16, 28, T.white);
   glyph(SET.vol_all > 0 ? G_VOLUME : G_MUTE, vol_x + 8, y + 16, 28, T.white);
+  glyph(SET.tab_up ? G_TURN_DN : G_TURN_UP, turn_x + 8, y + 16, 28, T.white);
   batch_end();
   glyph(G_PLUG, batt_x + 26, y + 32, 14, T.lime);
   // app buttons

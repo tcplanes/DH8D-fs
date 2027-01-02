@@ -8,17 +8,17 @@
 namespace dh8d {
 
 static void init() {
-  dh8::set(dh8::D_anim_show_gns, 4);
-  dh8::set(dh8::D_b2_kontur_on, 0);
+  dh8::set(dh8::D_anim_show_fms, 4);
+  dh8::set(dh8::D_b2_wxrb_on, 0);
 }
 
 static int coupled_fms() { return S.ap.nav_src[S.ap.cpl_right ? 1 : 0] == 3 ? 2 : 1; }
 
 static void update() {
   using namespace dh8;
-  set(D_anim_show_gns, 4);                                     // FMS face
+  set(D_anim_show_fms, 4);                                     // FMS face
   const bool cdu1 = S.di.cdu_pwr[0], cdu2 = S.di.cdu_pwr[1];
-  set(D_switchers_ovhd_kln_on, cdu1 || cdu2 ? 1 : 0);          // FMS master
+  set(D_switchers_ovhd_fmsu_on, cdu1 || cdu2 ? 1 : 0);          // FMS master
   set(D_elec_bus27_volt_right, cdu1 ? S.el.v_l_main : 0);      // FMS1 supply (L MAIN) (right 27 V bus of the core)
   set(D_elec_bus27_volt_left, cdu2 ? S.el.v_r_main : 0);       // FMS2 supply (R MAIN) (left 27 V bus)
   set(D_elec_bus36_volt_pts250_2, cdu1 || cdu2 ? 36 : 0);
@@ -55,40 +55,14 @@ static void view_of(FmsView &v) {
   else if (LN.mode == "FPL" || LN.mode == "DTO") v.mode = 1;
   else v.mode = LN.to_it ? 1 : 0;
   v.appr = LN.appr;
-  v.wpt_alert = dh8::get(dh8::D_fms_wpt_alert) > 0.5;
   const int ti = LN.to_it ? fpl_index(LN.to_it) : 0;
   std::snprintf(v.to_id, sizeof v.to_id, "%s", ti ? IT(ti).w.id.s : "");
   v.vnav_valid = v.on && VN.active;
   v.vdev_ft = VN.vdev; v.vs_req = VN.vs_req; v.tod_nm = VN.tod;
   v.vnav_tgt = v.vnav_valid && has(VN.path_tgt) ? VN.path_tgt : 0;
-  // FMS approach active: the enroute VNAV ends there; the vertical path of the final segment = a straight path
-  // onto the missed approach point at its altitude, level at the FAF altitude before the FAF. Angle from the FAF and MAP
-  // altitudes of the procedure (2.5 .. 4.5 deg), else 3 deg.
-  if (v.on && LN.appr == 2 && LN.valid && ti) {
-    int fi = 0, mi = 0;
-    for (int k = 1; k <= FPL.n; k++) { const Item &it = IT(k); if (it.t != IT_WPT) continue; if (it.faf) fi = k; if (it.map && !mi) mi = k; }
-    if (mi && ti <= mi) {
-      auto alt_of = [](const Item &it) { return it.alt.has() && has(it.alt.a1) ? it.alt.a1 : has(it.w.elev) ? it.w.elev + 50 : NIL; };
-      double d = LN.dist_to, d_faf_map = 0; int pk = ti;
-      for (int k = ti + 1; k <= mi; k++) if (IT(k).t == IT_WPT) { d += gc_dist(IT(pk).w.lat, IT(pk).w.lon, IT(k).w.lat, IT(k).w.lon); pk = k; }
-      const double a_map = alt_of(IT(mi)), a_faf = fi && fi < mi ? alt_of(IT(fi)) : NIL;
-      if (has(a_map)) {
-        double fpa = 3.0;
-        const double vpa = appr_vpa();   // the published vertical path angle of the approach (CIFP)
-        if (has(vpa)) fpa = vpa;
-        else if (has(a_faf)) {
-          pk = fi; for (int k = fi + 1; k <= mi; k++) if (IT(k).t == IT_WPT) { d_faf_map += gc_dist(IT(pk).w.lat, IT(pk).w.lon, IT(k).w.lat, IT(k).w.lon); pk = k; }
-          if (d_faf_map > 0.5) fpa = clamp(std::atan((a_faf - a_map) / (d_faf_map * FT_PER_NM)) * 57.2958, 2.5, 4.5);
-        }
-        double path = a_map + d * FT_PER_NM * std::tan(fpa / 57.2958);
-        const bool level = has(a_faf) && path > a_faf;          // before the descent point: level at the FAF altitude
-        if (level) path = a_faf;
-        v.vnav_valid = true; v.vnav_tgt = 0; v.vdev_ft = POS.alt - path;
-        v.vs_req = level ? 0 : -std::fmax(POS.gs, 80) * 101.27 * std::tan(fpa / 57.2958);
-        v.tod_nm = level ? d - (a_faf - a_map) / (FT_PER_NM * std::tan(fpa / 57.2958)) : -1;
-      }
-    }
-  }
+  v.vnav_off = vnav_off_count(FMS_ID);
+  double dev, vs, tod;
+  if (v.on && LN.appr == 2 && !VN.active && appr_vpath(&dev, &vs, &tod)) { v.vnav_valid = true; v.vnav_tgt = 0; v.vdev_ft = dev; v.vs_req = vs; v.tod_nm = tod; }
   v.ete_min = v.lnav_valid ? LN.ete : 0;
   v.offs_nm = v.lnav_valid ? LN.offset : 0;
 }

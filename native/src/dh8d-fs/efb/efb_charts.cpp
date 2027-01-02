@@ -737,45 +737,6 @@ static bool in_rect(float x, float y, float rx, float ry, float rw, float rh) {
   return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 }
 
-static void chart_src_rect(int iw, int ih, float &tx, float &ty, float &tw, float &th) {
-  tx = 0;
-  ty = 0;
-  tw = (float)iw;
-  th = (float)ih;
-  const FsChartPage *pg = current_page();
-  if (!pg || !pg->areas || !sane_count(pg->numAreas, CAP_AREAS) || pg->numAreas <= 0 || iw < 1 || ih < 1) return;
-  const float sx = pg->width > 0 ? (float)iw / (float)pg->width : 1.f;
-  const float sy = pg->height > 0 ? (float)ih / (float)pg->height : 1.f;
-  float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-  int n = 0;
-  for (int i = 0; i < pg->numAreas; i++) {
-    const FsChartRectangle &r = pg->areas[i].chartRectangle;
-    float ax0 = (float)r.upperLeft[0] * sx, ay0 = (float)r.upperLeft[1] * sy;
-    float ax1 = (float)r.lowerRight[0] * sx, ay1 = (float)r.lowerRight[1] * sy;
-    if (ax1 < ax0) { const float t = ax0; ax0 = ax1; ax1 = t; }
-    if (ay1 < ay0) { const float t = ay0; ay0 = ay1; ay1 = t; }
-    if (ax1 - ax0 < 8 || ay1 - ay0 < 8) continue;
-    if (ax0 < x0) x0 = ax0;
-    if (ay0 < y0) y0 = ay0;
-    if (ax1 > x1) x1 = ax1;
-    if (ay1 > y1) y1 = ay1;
-    n++;
-  }
-  if (n <= 0) return;
-  if (x0 < 0) x0 = 0;
-  if (y0 < 0) y0 = 0;
-  if (x1 > (float)iw) x1 = (float)iw;
-  if (y1 > (float)ih) y1 = (float)ih;
-  const float cw = x1 - x0, ch = y1 - y0;
-  if (cw < 32 || ch < 32) return;
-  if (cw * ch < 0.35f * (float)iw * (float)ih) return;
-  if (x0 < 4 && y0 < 4 && x1 > (float)iw - 4 && y1 > (float)ih - 4) return;
-  tx = x0;
-  tw = cw;
-  th = ch;
-  ty = (float)ih - y0 - ch;   // blit source y is up from the bottom
-}
-
 static void draw_chart_image(float x, float y, float w, float h) {
   NVGcontext *v = vg();
   if (!v || g_img <= 0) return;
@@ -789,12 +750,7 @@ static void draw_chart_image(float x, float y, float w, float h) {
     charts_fail("The chart view could not be drawn.");
     return;
   }
-  float tx, ty, tw, th;
-  chart_src_rect(iw, ih, tx, ty, tw, th);
-  if (!(tw > 1.f) || !(th > 1.f) || !std::isfinite(tw) || !std::isfinite(th)) {
-    charts_fail("The chart view could not be drawn.");
-    return;
-  }
+  const float tw = (float)iw, th = (float)ih;   // always the whole page: title, notes and frequencies stand outside the map area
   const float fit = (w / tw < h / th) ? w / tw : h / th;
   const float dw = tw * fit * g_zoom;
   const float dh = th * fit * g_zoom;
@@ -813,21 +769,18 @@ static void draw_chart_image(float x, float y, float w, float h) {
   const float X = ox + ix * s, Y = oy + iy * s, W = dw * s, H = dh * s;
   const float CX = ox + x * s, CY = oy + y * s, CW = w * s, CH = h * s;
   const float rx = X, ry = SH - Y - H;
-  const float kx = W / tw, ky = H / th;
-  const float tyTop = (float)ih - ty - th;
-  if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(W) || !std::isfinite(H) || !(W > 0.f) || !(H > 0.f) ||
-      !std::isfinite(kx) || !std::isfinite(ky)) {
+  if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(W) || !std::isfinite(H) || !(W > 0.f) || !(H > 0.f)) {
     charts_fail("The chart view could not be drawn.");
     return;
   }
   // Same texture path as the rest of the tablet: row 0 at the top of the pane.
   nvgSave(v);
-  nvgIntersectScissor(v, CX, SH - CY - CH, CW, CH);
+  ui::scissor(v, CX, CY, CW, CH, true);
   nvgTranslate(v, rx, ry + H);
   nvgScale(v, 1, -1);
   nvgBeginPath(v);
   nvgRect(v, 0, 0, W, H);
-  nvgFillPaint(v, nvgImagePattern(v, -tx * kx, -tyTop * ky, (float)iw * kx, (float)ih * ky, 0, g_img, 1));
+  nvgFillPaint(v, nvgImagePattern(v, 0, 0, W, H, 0, g_img, 1));
   nvgFill(v);
   nvgRestore(v);
 }
@@ -960,7 +913,10 @@ void draw_charts() {
   if (button(396, 78, 140, 52, "Search", B_ACCENT, !charts_busy, 24)) request_index();
   if (button(552, 78, 168, 52, "Origin", B_NORMAL, !charts_busy, 22)) search_route_airport(false);
   if (button(732, 78, 196, 52, "Destination", B_NORMAL, !charts_busy, 22)) search_route_airport(true);
-  if (button(1176, 78, 100, 52, "Day", g_night ? B_NORMAL : B_ON, true, 22)) {
+  // upright: the page is 1024 wide, these three in a row of their own, the list above the chart
+  const bool up = upright();
+  const float ty = up ? 142.f : 78.f, dx = up ? -1014.f : 0.f;
+  if (button(1176 + dx, ty, 100, 52, "Day", g_night ? B_NORMAL : B_ON, true, 22)) {
     if (g_night) {
       SET.charts_night = 0;
       g_night = 0;
@@ -968,7 +924,7 @@ void draw_charts() {
       if (g_pages) { select_mode_view(); request_image(); }
     }
   }
-  if (button(1284, 78, 110, 52, "Night", g_night ? B_ON : B_NORMAL, true, 22)) {
+  if (button(1284 + dx, ty, 110, 52, "Night", g_night ? B_ON : B_NORMAL, true, 22)) {
     if (!g_night) {
       SET.charts_night = 1;
       g_night = 1;
@@ -976,11 +932,12 @@ void draw_charts() {
       if (g_pages) { select_mode_view(); request_image(); }
     }
   }
-  if (button(1056, 78, 108, 52, g_full ? "List" : "Full", g_full ? B_ON : B_NORMAL, g_full || g_img > 0, 22)) g_full = !g_full;
+  if (button(up ? 40 : 1056, ty, 108, 52, g_full ? "List" : "Full", g_full ? B_ON : B_NORMAL, g_full || g_img > 0, 22)) g_full = !g_full;
 
-  const float lx = 40, ly = 144, lw = 500, lh = 836;
-  const float vx = g_full ? 24.f : 560.f, vy = 144.f;
-  const float vw = g_full ? 1488.f : 936.f, vh = 836.f;
+  const float bot = app_bottom() - (up ? 24 : 44), top = up ? 208.f : 144.f;
+  const float lx = up ? 24 : 40, ly = top, lw = up ? 976 : 500, lh = up ? 400 : bot - top;
+  const float vx = g_full || up ? 24.f : 560.f, vy = up && !g_full ? ly + lh + 16 : top;
+  const float vw = up ? 976.f : g_full ? 1488.f : 936.f, vh = bot - vy;
   if (!g_full) card(lx, ly, lw, lh);
   card(vx, vy, vw, vh);
 

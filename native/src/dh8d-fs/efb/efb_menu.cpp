@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include "efb.h"
+#include "../walk.h"
 #include "../rec.h"
 #include "../../core/core_int.h"
 #include "../../sys/avx/fms_ctx.h"
@@ -14,7 +15,7 @@ namespace fms = dh8::avx::fms;
 
 enum Cmd {
   M_PAX = 1, M_CARGO, M_FUEL, M_PRESET, M_LOAD_NOW, M_BOARD, M_DEBOARD, M_REFUEL,
-  M_STATE = 10, M_STATE_CANCEL, M_DOOR, M_GPU, M_CHOCKS, M_TUG, M_TUG_STEER,
+  M_STATE = 10, M_STATE_CANCEL, M_DOOR, M_GPU, M_CHOCKS, M_TUG, M_TUG_STEER, M_COVERS,
   M_TEXT = 20, M_DL_ON, M_OFP, M_OFP_LOAD, M_OFP_PERF, M_UPLINK, M_OFP_NOW,
   M_OPT = 30, M_SLOT_LOAD, M_SLOT_SAVE, M_IMPORT = 33,
 };
@@ -54,15 +55,16 @@ static const Opt kOpt[] = {
   /*24*/ {[]() -> double { return SET.clip_hide; }, [](double x) { SET.clip_hide = pick(x, 0, 1); }},
   /*25*/ {[]() -> double { return SET.hub_blk; }, [](double x) { SET.hub_blk = pick(x, 0, 1); }},
   /*26*/ {[]() -> double { return SET.fms_apu; }, [](double x) { SET.fms_apu = pick(x, 0, 1); }},
+  /*27*/ {[]() -> double { return SET.covers; }, [](double x) { walk::cold_covers(pick(x, 0, 1) != 0); }},
 };
 constexpr int N_OPT = (int)(sizeof kOpt / sizeof *kOpt);
 
 // ---- status
 enum St { PAX, CARGO, FUEL, ZFW, TOW, LW, CG_Z, CG_T, CG_MIN, TRIM, WARN, L_ZFW, L_TOW, L_FUEL, L_PAX, L_CG, BRD, BRDP, REFU, TGT, JOB, JOBP, CAN, DOORS_M, GPU, CHK,
-          TUGS, TUGV, TUGD, GSX, GSX_B, GSX_D, GSX_R, GSX_P, LINK, UNREAD, FLT_A, FLT_B, SBID, OFPS, ORIG, DEST, O_BLK, O_PAX, O_ETE, UPL, ENG, PARKED, GPU_DC, GPU_AC, SL_USED, SL_CAN, SL_POS, SL_SAVE, FPS, RTE, N_ST };
+          TUGS, TUGV, TUGD, GSX, GSX_B, GSX_D, GSX_R, GSX_P, LINK, UNREAD, FLT_A, FLT_B, SBID, OFPS, ORIG, DEST, O_BLK, O_PAX, O_ETE, UPL, ENG, PARKED, GPU_DC, GPU_AC, SL_USED, SL_CAN, SL_POS, SL_SAVE, COV, FPS, RTE, N_ST };
 static const char *const kSt[N_ST] = {
   "PAX", "CARGO", "FUEL", "ZFW", "TOW", "LW", "CG_Z", "CG_T", "CG_MIN", "TRIM", "WARN", "L_ZFW", "L_TOW", "L_FUEL", "L_PAX", "L_CG", "BRD", "BRDP", "REFU", "TGT", "JOB", "JOBP", "CAN", "DOORS", "GPU",
-  "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "RTE"};
+  "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "COV", "FPS", "RTE"};
 static int l_cmd, l_arg, l_arg2, l_ack, l_ready, l_st[N_ST], l_opt[N_OPT];
 constexpr int NAME_P = (SLOT_NAME + 6) / 7;                                       // names of the saved states: 7 characters of 7 bit per variable
 static int l_nm[SLOT_N][NAME_P]; static double nm_sent[SLOT_N][NAME_P];
@@ -133,6 +135,7 @@ static void run(int c, double a, double b) {
     case M_DOOR: if (ib >= 0 && ib < N_DOORS && door_wanted(ib) != (a > 0.5)) door_toggle(ib); break;
     case M_GPU: gpu_set(ib == 1 ? 0 : ib == 2 ? 1 : -1, a > 0.5); break;      // b: 0 both, 1 DC, 2 AC
     case M_CHOCKS: chocks_set(a > 0.5); break;
+    case M_COVERS: if (a > 1.5) { if (const char *why = walk::get_out()) toast(T_WARN, "Walk around: %s", why); } else if (const char *why = walk::set_all(a > 0.5)) toast(T_WARN, "Covers: %s", why); break;
     case M_TUG:                                         // 0 off, 1 connect, 2 push back, 3 pull forward, 4 stop
       if (ib == 0) { tug_stop(); tug_connect(false); }
       else if (gsx_pushing()) toast(T_WARN, "The ground services tug is connected");
@@ -167,7 +170,7 @@ static void publish() {
   s[JOB] = slot_running() ? LOAD_SLOT + slot_run_n() : state_busy() ? state_kind() + 1 : 0; s[JOBP] = slot_running() ? slot_progress() : state_busy() ? state_progress() : 0;
   s[CAN] = 0; for (int k = 0; k < ST_N; k++) if (state_can_apply(k, nullptr)) s[CAN] += 1 << k;
   s[DOORS_M] = 0; for (int k = 0; k < N_DOORS; k++) if (door_wanted(k)) s[DOORS_M] += 1 << k;
-  s[GPU] = gpu_on(); s[GPU_DC] = gpu_on(0); s[GPU_AC] = gpu_on(1); s[CHK] = chocks_on(); s[TUGS] = TUG.state ? (TUG.moving ? 2 : 1) : 0; s[TUGV] = TUG.v; s[TUGD] = TUG.steer_set;
+  s[GPU] = gpu_on(); s[GPU_DC] = gpu_on(0); s[GPU_AC] = gpu_on(1); s[CHK] = chocks_on(); s[COV] = walk::fitted(); s[TUGS] = TUG.state ? (TUG.moving ? 2 : 1) : 0; s[TUGV] = TUG.v; s[TUGD] = TUG.steer_set;
   s[GSX] = gsx_active(); s[GSX_B] = gsx_state(0); s[GSX_D] = gsx_state(1); s[GSX_R] = gsx_state(2); s[GSX_P] = gsx_state(3);
   s[LINK] = fms::dl_link_state(); s[UNREAD] = fms::DL.unread;
   const char *cs = fms::DL.callsign.c(); s[FLT_A] = pack4(cs); s[FLT_B] = std::strlen(cs) > 4 ? pack4(cs + 4) : 0;

@@ -36,7 +36,7 @@ static DlMsg *new_msg(const char *from, const char *typ, const char *text, const
   m.from = from; m.type = typ; m.text = text; m.time = POS.zulu; m.dir = dir ? dir : "UP"; m.new_ = !(dir && !std::strcmp(dir, "DN"));
   if (!(dir && !std::strcmp(dir, "DN"))) {
     DL.unread++;
-    dl_msg_all((!std::strcmp(typ, "cpdlc") && SW_NEW()) ? "CPDLC MSG RCVD" : "DATALINK MSG RCVD", 1);
+    dl_msg_all((!std::strcmp(typ, "cpdlc")) ? "CPDLC MSG RCVD" : "DATALINK MSG RCVD", 1);
   }
   return &m;
 }

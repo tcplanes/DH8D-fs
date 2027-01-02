@@ -24,7 +24,7 @@ struct FmsView {
   double hsi_xtk_nm, hsi_dtk;   // the same two for the HSI: in a turn those of the new leg (fms_lnav.cpp leg_display)
   int mode;                // 0 none, 1 FPL/DTO leg, 2 HDG (FHDG), 3 HDG intercept armed, 4 holding, 5 PVOR
   int appr;                // 0 none, 1 approach armed, 2 approach active (LNAV APPR)
-  bool wpt_alert;
+  int vnav_off;
   char to_id[8];           // TO waypoint ident
   bool vnav_valid;         // VNAV path / VTO computed
   double vdev_ft, vs_req;  // vertical deviation (+ = above path), required vertical speed (fpm)

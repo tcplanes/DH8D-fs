@@ -7,7 +7,6 @@
 #include "../ahrs.h"
 #include <MSFS/Render/nanovg.h>
 
-namespace dh8 { namespace avx { namespace fms { int vnav_alert_flags(int fms); } } }
 namespace dh8d {
 namespace disp { TcasSource tcas_source(); FmsSource fms_source(); }
 namespace gfx {
@@ -172,7 +171,7 @@ static void fma(int s, const char *mis) {
   else if (f.en_msg) put(172, 830, afcs_msg_text(f.en_msg), 28, WHT, g::CENTER, 130, true, false);
   else if (f.yd) put(172, 830, "YD", 28, GRN, g::CENTER, 130, true, false);
   // HSI / dual mode field, right of the sphere top: CAT 2 FAIL, DUAL OFF yellow, DUAL FD green, else on the other side than the
-  // selected one a yellow HSI with an arrow to the selected side
+  // selected one a green HSI with an arrow to the selected side
   const bool bl = blink(1.0, 0.5);
   if (f.cat2_fail) put(451, 830, afcs_msg_text(AM_CAT2_FAIL), 28, YEL, g::CENTER, 160, !f.du_flash || bl, false);
   else if (f.du_msg) put(451, 830, afcs_msg_text(f.du_msg), 28, YEL, g::CENTER, 160, !f.du_flash || bl, false);
@@ -184,8 +183,8 @@ static void fma(int s, const char *mis) {
   if (f.cat2_fail || f.du_msg || f.dual_fd) {}
   else if (f.cpl != (s & 1)) {
     const float w = tw("HSI", 28), x0 = 451 - (w + 32) / 2, xt = f.cpl ? x0 : x0 + 32, xb = f.cpl ? x0 + w + 11 : x0 + 21, xa = f.cpl ? xb + 21 : x0;
-    T(xt, 830, "HSI", 28, YEL); mark(f.cpl ? "HSI>" : "<HSI", 451, 840, YEL);
-    g::line(xb, 830, xb, 850, YEL, 2.2f); g::line(xb, 850, xa, 840, YEL, 2.2f); g::line(xa, 840, xb, 830, YEL, 2.2f);
+    T(xt, 830, "HSI", 28, GRN); mark(f.cpl ? "HSI>" : "<HSI", 451, 840, GRN);
+    g::line(xb, 830, xb, 850, GRN, 2.2f); g::line(xb, 850, xa, 840, GRN, 2.2f); g::line(xa, 840, xb, 830, GRN, 2.2f);
     if (nb < 16) bx[nb++] = Bx{x0, 830, x0 + w + 32, 850};
   }
   put(370, 884, f.gf_msg ? afcs_msg_text(f.gf_msg) : mis, 26, YEL, g::CENTER, 300, f.gf_msg ? !f.gf_flash || bl : flash5(s, FL_MIS, mis != nullptr), false);
@@ -801,7 +800,7 @@ static void attitude(int s, bool att_fail) {
   const bool xra = !ra_fail && D.ra >= 50 && D.ra <= 500;
   const int xdev = xra ? FMA.excess_dev : 0; int xdrawn = 0;
   const bool xon = blink(1.0, 0.5);
-  Col dcol; (void)nav_src_name(s, dcol);
+  const Col dcol = nav_col(n);
   int devcol = 0;
   // The localizer scale is 6 times as sensitive as the HSI one (its outer marks = the CAT II window). The pointers run past the outer
   // mark (glideslope 2.33, localizer 1.39 marks) and park there as the outer half of the diamond, a triangle with its tip outwards.
@@ -839,17 +838,13 @@ static void attitude(int s, bool att_fail) {
   const bool vnav = n.rx >= 2 && FV.on && FV.vnav_valid;
   if ((n.rx < 2 && nav_src_ils(n)) || vnav) {
     const float gx = cx + 197;
-    // the glideslope keeps its circles and diamond
     const bool ex = !vnav && (xdev & 2); const Col sc = ex ? YEL : WHT;
-    if (vnav) for (int i = -2; i <= 2; i++) g::rect(gx - 8, cy + i * 46 - 1.7f, 16, 3.4f, WHT);
-    else if (!ex || xon) { for (int i = -2; i <= 2; i++) if (i) g::circle(gx, cy + i * 46, 5, false, sc, 2.5f); g::line(gx - 11, cy, gx + 11, cy, sc, 3); }
+    if (!ex || xon) { for (int i = -2; i <= 2; i++) if (i) g::circle(gx, cy + i * 46, 5, false, sc, 2.5f); g::line(gx - 11, cy, gx + 11, cy, sc, 3); }
     const bool gmis = !vnav && (s_ils_mis & 2), glit = flash5(s, FL_GS, gmis);
     if (!gmis || glit) T(gx, cy + 135, vnav ? "V" : "G", 28, gmis ? YEL : WHT, g::CENTER);
     if (vnav || n.gs_valid) {
-      const double dev = vnav ? clamp(-FV.vdev_ft / 500.0, -1.0, 1.0) : clamp(n.gs_dev, -1.1, 1.1);   // VNAV full scale 500 ft (estimate)
-      const float dy = cy + (float)dev * 92;
-      const float p = vnav ? 0 : track(1, n.gs_dev, 2, 2.33f);
-      if (vnav) g::rect(gx - 17, dy - 8.4f, 34, 16.8f, MAG);
+      const float p = track(1, vnav ? -FV.vdev_ft / 500.0 : n.gs_dev, 2, 2.33f);   // VNAV full scale 500 ft (estimate)
+      if (vnav) pointer(gx, cy + p * 46, true, p, 2.33f, 2, MAG);
       else if (!ex) pointer(gx, cy + p * 46, true, p, 2.33f, 2, dcol);
       else { xdrawn |= 2; if (xon) pointer(gx, cy + p * 46, true, p, 2.33f, 2, YEL); }
       if (vnav) devcol = 3; else if (!devcol) devcol = nav_src_col(n);
@@ -865,7 +860,7 @@ static void hsi(int s, bool hdg_fail) {
   const float cx = HCX, cy = HCY, R = HR;
   const double hdg = D.hdg;
   const NavSrc &n = NS[s & 1];
-  Col col; const char *nm = nav_src_name(s, col);
+  Col lc; const char *nm = nav_src_name(s, lc); const Col col = nav_col(n);
   auto fixed_marks = [&]() {
     for (int k : {45, 135, 225, 315}) {
       const float a = rad(90 - (float)k), r = R;   // tip on the ring: a slim radial wedge 18 long, 12 wide outside
@@ -934,19 +929,13 @@ static void hsi(int s, bool hdg_fail) {
   if (flash5(s, FL_HDG, !hdg_fail && (pfd_msg_bits(s) & disp::PM_HDG_MIS))) flag_box(cx, cy + 101, "HDG", YEL, 28);
   if (att_one()) TF(170, 344, 24, YEL, g::CENTER, AH[att_of(s) & 1].dg ? "DG%d" : "HDG%d", att_of(s) + 1); else if (AH[att_of(s) & 1].dg) T(170, 344, "DG", 24, WHT, g::CENTER);
   const double crs = n.crs; const bool dead = nav_no_data(n);
-  TF(551, 288, 31, dead ? WHT : col, g::LEFT, "%s", dead ? "----" : nm);
+  TF(551, 288, 31, dead ? WHT : lc, g::LEFT, "%s", dead ? "----" : nm);
   { char b[8]; std::snprintf(b, sizeof b, "%03.0f", wrap360(std::round(crs))); const float x = 551 + tw(nm, 31) + 12; T(x, 288, dead ? "---" : b, 31, dead ? WHT : col); T(x + tw(b, 31), 288, "\xc2\xb0", 31, WHT); }
   if (n.rx >= 2) {
     const FmsView &SV = FMSVN[n.rx >= 3 ? 1 : 0];
     if (SV.to_id[0]) T(551, 256, SV.to_id, 25, MAG);
     if (SV.lnav_valid) { TF(SV.dist_nm >= 99.95 ? 609 : 621, 224, 27, col, g::RIGHT, SV.dist_nm >= 99.95 ? "%.0f" : "%.1f", SV.dist_nm); T(633, 224, "NM", 26, WHT); }
     else { T(609, 224, "---", 27, WHT, g::RIGHT); T(633, 224, "NM", 26, WHT); }
-    const disp::FmsSource fs = disp::fms_source();
-    disp::FmsExtra fx{}; const bool have = fs && fs(&fx);
-    if (have && fx.rnp && *fx.rnp) T(551, 195, fx.rnp, 26, GRN);
-
-    if (SV.wpt_alert) T(150, 412, "WPT ALRT", 28, MAG);
-    if (dh8::avx::fms::vnav_alert_flags(n.rx - 1) & 1) T(368, 372, "VERT ALRT", 28, MAG);
   } else {
     if (dead) T(549, 252, "---.--", 29, WHT); else TF(549, 252, 29, col, g::LEFT, "%.2f", n.freq_mhz > 100 ? n.freq_mhz : D.nav[n.rx].freq);
     if (n.dme_valid) { TF(n.dme_nm >= 99.95 ? 609 : 621, 224, 27, col, g::RIGHT, n.dme_nm >= 99.95 ? "%.0f" : "%.1f", n.dme_nm); T(633, 224, "NM", 26, WHT); }

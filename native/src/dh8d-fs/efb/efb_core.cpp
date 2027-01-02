@@ -22,7 +22,7 @@ int PAGE = P_HOME;
 bool SCREEN_ON = true;
 
 const char *page_title(int p) {
-  static const char *const T[P_COUNT] = {"Home", "Route", "Briefing (OFP)", "Load and Balance", "Take-off and Landing Speeds",
+  static const char *const T[P_COUNT] = {"Home", "Route & OFP", "Briefing (OFP)", "Load and Balance", "Take-off and Landing Speeds",
                                          "Ground Services & Panel States", "Aircraft state", "Failures & Maintenance", "Settings",
                                          "System study", "Calculations", "Kneeboard", "Charts", "Throttle calibration"};
   return p >= 0 && p < P_COUNT ? T[p] : "";
@@ -157,8 +157,8 @@ int settings_text(char *b, int n) {
   if (k < 0 || k >= n) return k;
   const int p = k + std::snprintf(b + k, n - k, "fp_src=%d\n", SET.fp_src);
   if (p >= n) return p;
-  const int m = p + std::snprintf(b + p, n - p, "ext_halogen=%d\npos_lts=%d\ngnd_stby=%d\ncab_warm=%d\ncab_acc_lvl=%.2f\ncab_mus_auto=%d\ncab_music=%d\ncab_mus_vol=%.2f\nnws_yaw=%d\nyoke_clip=%d\nyoke_hub=%d\nfms_apu=%d\ncab_accent=%s\n", SET.ext_hal, SET.pos_sec, SET.gnd_stby,
-                                  SET.cab_warm, SET.cab_acc_lvl, SET.cab_mus_auto, SET.cab_mus, SET.cab_mus_vol, SET.nws_yaw, SET.clip_hide ? 0 : 1, SET.hub_blk, SET.fms_apu, SET.cab_accent);
+  const int m = p + std::snprintf(b + p, n - p, "ext_halogen=%d\npos_lts=%d\ngnd_stby=%d\ncab_warm=%d\ncab_acc_lvl=%.2f\ncab_mus_auto=%d\ncab_music=%d\ncab_mus_vol=%.2f\nnws_yaw=%d\nyoke_clip=%d\nyoke_hub=%d\nfms_apu=%d\ncovers=%d\ntab_hide=%d\ntab_up=%d\ncab_accent=%s\n", SET.ext_hal, SET.pos_sec, SET.gnd_stby,
+                                  SET.cab_warm, SET.cab_acc_lvl, SET.cab_mus_auto, SET.cab_mus, SET.cab_mus_vol, SET.nws_yaw, SET.clip_hide ? 0 : 1, SET.hub_blk, SET.fms_apu, SET.covers, SET.tab_hide, SET.tab_up, SET.cab_accent);
   if (m >= n) return m;
   const int q = m + thr::cfg_text(b + m, n - m);
   return q < n ? q + clv::cfg_text(b + q, n - q) : q;
@@ -238,7 +238,10 @@ int settings_line(char *l) {
     else if (!std::strcmp(l, "cab_mus_vol")) SET.cab_mus_vol = clamp(std::atof(e), 0, 1);
     else if (!std::strcmp(l, "cab_accent")) std::snprintf(SET.cab_accent, sizeof SET.cab_accent, "%s", e);
     else if (!std::strcmp(l, "gnd_stby")) SET.gnd_stby = std::atoi(e) ? 1 : 0;
+    else if (!std::strcmp(l, "tab_hide")) SET.tab_hide = std::atoi(e) ? 1 : 0;
+    else if (!std::strcmp(l, "tab_up")) SET.tab_up = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "yoke_clip")) SET.clip_hide = std::atoi(e) ? 0 : 1;
+    else if (!std::strcmp(l, "covers")) SET.covers = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "yoke_hub")) SET.hub_blk = std::atoi(e) ? 1 : 0;
     else if (!std::strcmp(l, "yoke_wear")) { const int v = std::atoi(e); SET.yoke_wear = v < 0 ? 0 : v > 2 ? 2 : v; }
     else if (!std::strcmp(l, "rnd_excl")) SET.rnd_excl = std::atoi(e) & 0xFFFF;
@@ -297,6 +300,21 @@ static void load_settings() {
 static const char *const kYokeLv[2] = {"XMLVAR_YokeHidden1", "XMLVAR_YokeHidden2"};
 static int g_yk_phase = 0;
 void yokes_restart() { g_yk_phase = 0; }
+static void tablet_turn() {                
+  static double pos = -1, t0 = 0, pub = -1;
+  const double t = now(), to = SET.tab_up ? 1 : 0, d = clamp(t - t0, 0, 0.1) / 1.6;
+  t0 = t;
+  pos = pos < 0 ? to : to > pos ? std::fmin(to, pos + d) : std::fmax(to, pos - d);   // in the first frame as it was left
+  screen_turn(pos > (to > 0.5 ? 0.55 : 0.45));
+  if (pos != pub) lset("DH8D_EFB_TURN", pub = pos);
+}
+static void tablet_update() {              // hidden or shown: the setting leads at the start and when it changes, after that the click on the base of the mount
+  static int pub = -1;
+  if (pub != SET.tab_hide) { pub = SET.tab_hide; lset("DH8D_EFB_HIDE", pub); return; }
+  const int v = lget("DH8D_EFB_HIDE") > 0.5 ? 1 : 0;
+  if (v != pub) { pub = SET.tab_hide = v; touch_clear(); save_settings(); }
+}
+
 static void yokes_update() {
   if (g_yk_phase == 0 || (g_yk_phase == 1 && now() > 3)) {
     for (int i = 0; i < 2; i++) lset(kYokeLv[i], SET.yoke_hide[i]);
@@ -368,7 +386,7 @@ static void touch_poll() {
   const bool held = lget("DH8D_EFB_TOUCH_HELD") > 0.5;
   const double rx = lget("DH8D_EFB_TOUCH_X"), ry = lget("DH8D_EFB_TOUCH_Y");
   const bool px = rx > 1.5 || ry > 1.5;
-  const float x = (float)(px ? clamp(rx, 0, SW) : clamp(rx, 0, 1) * SW), y = (float)(px ? clamp(ry, 0, SH) : clamp(ry, 0, 1) * SH);
+  float x, y; screen_xy((float)(px ? clamp(rx, 0, FW) : clamp(rx, 0, 1) * FW), (float)(px ? clamp(ry, 0, FH) : clamp(ry, 0, 1) * FH), x, y);
   if (!TCH.init) { TCH.init = true; TCH.cnt = cnt; TCH.wup = wup; TCH.wdn = wdn; return; }
   if (cnt != TCH.cnt) { TCH.cnt = cnt; push_tap(x, y); }
   if (held || TCH.held) set_held(held, x, y);
@@ -418,6 +436,8 @@ static void update() {
   { static int yh = -1; if (yh != SET.hub_blk) { yh = SET.hub_blk; lset("DH8D_OPT_YOKEHUB", yh); } }   // covers on the hubs of the control wheels
   { static int yw = -1; if (yw != SET.yoke_wear) { yw = SET.yoke_wear; lset("DH8D_YOKE_WEAR", yw); } }   // traces of use on the control wheels
   yokes_update();
+  tablet_update();
+  tablet_turn();
   bright_update();
   volume_update();
   baro_sync();

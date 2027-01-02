@@ -166,7 +166,7 @@ struct Warn2 {
   int voice;                 // Aural now playing
   // TCAS
   int tcas_mode;             // 0 STBY / off, 1 TA only, 2 TA/RA
-  bool tcas_ta, tcas_ra, tcas_test, tcas_fail, tcas_range10;
+  bool tcas_ta, tcas_ra, tcas_test, tcas_fail;
   int ra_sense;              // +1 climb, -1 descend, 0 preventive
   double ra_vs_lo, ra_vs_hi; // green band on the VSI (fpm); red outside it during an RA
   // stall / speed / configuration

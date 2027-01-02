@@ -431,7 +431,7 @@ static void fpl_build(View &v, int sub) {
   bbuild("FPL", v, sub);
   v.tgap = 3; v.pgfmt = v.n < 10 ? "%d/%2d" : "%d/%d";
   la_recolor(v);
-  // the 2000 page draws a vertical rule for its waypoint options whenever a line is selected; the 3000 page its own
+  // the common page draws a vertical rule for its waypoint options whenever a line is selected; this page its own
   bool had_opts = v.cells[3][21].ch == 'D';
   for (int i = v.ngfx - 1; i >= 0; i--)
     if (std::fabs(v.gfx[i].c1 - 17.9f) < 0.01f && v.gfx[i].c1 == v.gfx[i].c2) { for (int j = i; j < v.ngfx - 1; j++) v.gfx[j] = v.gfx[j + 1]; v.ngfx--; }

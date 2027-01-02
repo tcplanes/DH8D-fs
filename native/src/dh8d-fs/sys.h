@@ -46,7 +46,7 @@ constexpr double BATT_USE = 0.95;   // usable part of the rated battery capacity
 struct SysFlags {
   // elec.cpp
   bool batt_caut[3];         // MAIN / AUX / STBY BATTERY: battery off its main feeder (switch OFF, bus fault) or not charging
-  bool batt_hot[3];          // MAIN / AUX / STBY BAT HOT (battery temperature > 65 C)
+  bool batt_hot[3];          // MAIN / AUX / STBY BAT HOT (battery temperature > 71 C)
   double batt_t[3];          // battery temperatures (C), MFD ELEC page (also L:DH8D_BATT_T_MAIN / _AUX / _STBY)
   bool dc_gen_caut[2], ac_gen_caut[2];   // #x DC GEN / #x AC GEN: generator off line
   bool dc_gen_hot[2], ac_gen_hot[2];     // #x DC GEN HOT / #x AC GEN HOT

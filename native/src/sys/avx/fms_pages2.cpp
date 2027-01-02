@@ -6,152 +6,7 @@ namespace fms {
 
 static const int LSKROW[6] = {0, 3, 5, 7, 9, 11};
 static const char DEGS[2] = {DEG, 0};
-static const char *lr(double v) { return F("%s%04.1f", v < 0 ? "L" : "R", std::fabs(v)); }
-static const char *ew(double v) { return F("%s%5.1f", v < 0 ? "W" : "E", std::fabs(v)); }
-static const char *sim_date_s() {
-  int doy = (int)sim("sim/time/local_date_days");
-  int y = (int)sim("sim/time/local_date_year"); if (y < 2000) y = 2026;
-  int md[12] = {31, (y % 4 == 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-  int d = doy + 1, m = 1;
-  while (m <= 12 && d > md[m - 1]) { d -= md[m - 1]; m++; }
-  return F("%02d-%s-%02d", d, MON[(m > 12 ? 12 : m) - 1], y % 100);
-}
-static bool gps_ok() { return POS.valid && !SETTINGS.gps_desel; }
-static double dr_since = NIL;
-static const char *nav_mode_q(int *q) {
-  if (gps_ok()) { dr_since = NIL; *q = 1; return "GPS"; }
-  double t = os_clock();
-  if (isnil(dr_since)) dr_since = t;
-  int qq = 1 + (int)std::floor((t - dr_since) / 30); *q = qq > 99 ? 99 : qq;
-  return POS.tas > 50 ? "DR" : "NO SENSOR";
-}
 static int two() { return 2; }
-static int four() { return 4; }
-
-// ---------------------------------------------------------------- DATA 1/4 .. 4/4
-static void data_open() { CTX.d3sel = false; }
-static void data_build(View &v, int sub) {
-  v.title = "DATA";
-  if (sub == 1) {
-    PL(v, 3, "NAV DATA"); PL(v, 5, "PILOT DATA"); PL(v, 9, "DISK"); PL(v, 11, "HOLD POS");   // (no PERF: no performance data base)
-    PR(v, 3, "ACARS"); PR(v, 5, "CPDLC"); PR(v, 7, "MSG LOG"); PR(v, 11, "MAINT");
-    if (xfill_menu_avail()) PR(v, 9, "X FILL");
-  } else if (sub == 2) {
-    int q; const char *mode = nav_mode_q(&q);
-    LB(v, 2, 1, "NAV MODE"); T(v, 3, 1, mode, C_G); TR(v, 3, F("Q:%02d", q), C_G);
-    PL(v, 5, "GPS1"); T(v, 5, 9, SETTINGS.gps_desel ? "D" : (POS.valid ? "01" : "FAIL"), (SETTINGS.gps_desel || !POS.valid) ? C_Y : C_G);
-    PR(v, 5, "ADC"); T(v, 5, 14, "VALID", C_G);
-  } else if (sub == 3) {
-    LB(v, 2, 1, "FMS1 POS"); T(v, 3, 1, latlon_txt(POS.lat, POS.lon), C_G);
-    if (CTX.d3sel) {
-      T(v, 4, 1, "GPS1", C_W, true); T(v, 4, 6, latlon_txt(POS.lat, POS.lon), C_G, true);
-      T(v, 6, 1, "N-S  0.0NM   E-W  0.0NM", C_G, true);
-      T(v, 7, 2, "GPS1", c_lab()); TR(v, 7, "0.0", C_G);
-    } else { PL(v, 7, "GPS1"); TR(v, 7, SETTINGS.gps_desel ? "D" : "0.0", C_G); }
-  } else {
-    bool mh = has(SETTINGS.man_hdg);
-    LB(v, 2, 1, mh ? "HDG (MAN)" : "HDG (AHRS)"); FLD(v, 3, 1, F("%s%c", fmt_crs(POS.hdg_mag), DEG), mh ? C_C : C_G, "hdg", 4);   // DH8D: AHRS
-    double th = sim("sim/flightmodel/position/theta"), ph = sim("sim/flightmodel/position/phi");
-    LBR(v, 2, "PITCH"); TR(v, 3, F("%+.1f", th), C_G);
-    LB(v, 4, 1, "ROLL"); T(v, 5, 1, lr(ph), C_G);
-    bool mv = has(SETTINGS.man_var);
-    LBR(v, 4, "VAR"); FLD(v, 5, 1, F("%s%s", ew(POS.magvar), mv ? " (MAN)" : ""), mv ? C_C : C_G, "var", 6, true);
-    LB(v, 6, 1, "ROLL CMD"); T(v, 7, 1, LN.valid ? lr(LN.roll) : "----", C_G);
-    LBR(v, 6, "DATE"); TR(v, 7, sim_date_s(), C_G);
-    LBR(v, 8, "UTC"); TR(v, 9, hhmm(POS.zulu), C_G);
-    if (mv) PL(v, 11, "CANCEL MAN VAR");
-  }
-}
-static void data_lsk(char s, int r, int sub) {
-  if (sub == 1) {
-    static const char *L[5] = {"NAVDATA", "PLTMENU", nullptr, "DISK", "HOLDPOS"};
-    if (s == 'L') { if (L[r - 1]) goto_page(L[r - 1]); }
-    else if (r == 1) goto_page("DL");
-    else if (r == 2) goto_page("CPDLC");
-    else if (r == 3) goto_page("DLLOG");
-    else if (r == 5) goto_page("MAINT");
-    else if (r == 4 && xfill_menu_avail()) fms_xfill("MSTR");
-  } else if (sub == 2) {
-    if (s == 'L' && r == 2) goto_page("GPSSTAT"); else if (s == 'R' && r == 2) goto_page("ADCSTAT");
-  } else if (sub == 3) {
-    if (s == 'L' && r == 3) CTX.d3sel = !CTX.d3sel;
-  } else {
-    if (s == 'L' && r == 1) set_cursor("hdg");
-    else if (s == 'R' && r == 2) set_cursor("var");
-    else if (s == 'L' && r == 5 && has(SETTINGS.man_var)) { SETTINGS.man_var = NIL; save_request(); flash("MAN VAR CANCELED"); }
-  }
-}
-static bool data_on_list() {
-  if (UI.page == "DATA" && UI.sub == 4 && cur_is("hdg")) { UI.cur = ""; goto_page("HDGSRC"); return true; }
-  return false;
-}
-static int data_fields(const char *id, int op, const char *b, const char **err) {
-  if (streq(id, "hdg")) {
-    if (op == FE_HAS) return 1;
-    if (op == FE_PM) return -1;
-    if (!*b) { SETTINGS.man_hdg = NIL; save_request(); return 1; }
-    double x = tonum(b); if (isnil(x) || x > 360) { *err = "INVALID ENTRY"; return 0; }
-    SETTINGS.man_hdg = lua_mod(x, 360); save_request(); return 1;
-  }
-  if (!streq(id, "var")) return op == FE_HAS ? 0 : -1;
-  if (op == FE_HAS) return 1;
-  if (op == FE_PM) return -1;
-  // ^([EW]?)(%d+%.?%d*)$
-  char h = 0; const char *p = b;
-  if (*p == 'E' || *p == 'W') h = *p++;
-  const char *q = p; int nd = 0; while (*q >= '0' && *q <= '9') { q++; nd++; }
-  if (!nd) { *err = "INVALID ENTRY"; return 0; }
-  if (*q == '.') { q++; while (*q >= '0' && *q <= '9') q++; }
-  if (*q) { *err = "INVALID ENTRY"; return 0; }
-  double n = tonum(p);
-  if (isnil(n) || n > 180) { *err = "INVALID ENTRY"; return 0; }
-  SETTINGS.man_var = h == 'W' ? -n : n;
-  save_request(); dlog(1, "manual variation %g", SETTINGS.man_var);
-  return 1;
-}
-
-// ---------------------------------------------------------------- GPS / ADC status
-static void gpsstat_build(View &v, int sub) {
-  v.title = "GPS1";
-  if (sub == 1) {
-    LB(v, 2, 1, "STATUS"); T(v, 3, 1, SETTINGS.gps_desel ? "DESELECTED" : (POS.valid ? "NAV" : "FAIL"), SETTINGS.gps_desel ? C_Y : C_G);
-    LBR(v, 2, "SATELLITES"); TR(v, 3, "9", C_G);
-    LB(v, 4, 1, "HFOM"); T(v, 5, 1, "0.03NM", C_G); LBR(v, 4, "VFOM"); TR(v, 5, "33FT", C_G);
-    LB(v, 6, 1, "HDOP"); T(v, 7, 1, "0.9", C_G); LBR(v, 6, "VDOP"); TR(v, 7, "1.3", C_G);
-    LB(v, 8, 1, "RAIM"); T(v, 9, 1, "AVAILABLE", C_G); LBR(v, 8, "MODE"); TR(v, 9, LN.appr == 2 ? "APPR" : "ENRTE", C_G);
-    PL(v, 11, SETTINGS.gps_desel ? "SELECT" : "DESELECT");
-  } else {
-    LB(v, 2, 1, "GPS1 POS"); T(v, 3, 1, latlon_txt(POS.lat, POS.lon), C_G);
-    LB(v, 4, 1, "GS"); T(v, 5, 1, F("%d", (int)std::floor(POS.gs + 0.5)), C_G);
-    LBR(v, 4, "TRK"); TR(v, 5, F("%s%c", fmt_crs(POS.trk_mag), DEG), C_G);
-    LB(v, 6, 1, "GPS ALT"); T(v, 7, 1, F("%d", (int)std::floor(POS.alt + 0.5)), C_G);
-    LBR(v, 6, "UTC"); TR(v, 7, hhmm(POS.zulu), C_G);
-  }
-  PR(v, 11, "RETURN");
-}
-static void gpsstat_lsk(char s, int r, int sub) {
-  if (s == 'L' && r == 5 && sub == 1) {
-    SETTINGS.gps_desel = !SETTINGS.gps_desel; save_request();
-    if (SETTINGS.gps_desel) msg_add("GPS 1 DESELECT", 1);
-  } else if (s == 'R' && r == 5) goto_page("DATA", 2, true);
-}
-static void adcstat_build(View &v, int) {
-  bool xfl = CTX.adc_xfl && fms_dual();
-  const char *xm = xfl ? "(XFL)" : "";
-  v.title = "ADC"; v.nopage = true;
-  LB(v, 2, 1, "STATUS"); T(v, 3, 1, xfl ? "XFILL" : "VALID", C_G);
-  LB(v, 4, 1, "TAS"); T(v, 5, 1, F("%d%s", (int)std::floor(POS.tas + 0.5), xm), C_G);
-  if (!xfl) { LBR(v, 4, "MACH"); TR(v, 5, F(".%03d", (int)std::floor(POS.mach * 1000 + 0.5)), C_G); }
-  LB(v, 6, 1, "SAT"); T(v, 7, 1, F("%d%cC%s", (int)std::floor(POS.sat + 0.5), DEG, xm), C_G);
-  LBR(v, 6, "BARO ALT"); TR(v, 7, F("%d%s", (int)std::floor(POS.alt + 0.5), xm), C_G);
-  LB(v, 8, 1, "FUEL FLOW"); T(v, 9, 1, F("%d", (int)std::floor(fw_r(POS.ff) + 0.5)), C_G);
-  if (fms_dual()) PL(v, 11, xfl ? "LOCAL" : "XFILL");
-  PR(v, 11, "RETURN");
-}
-static void adcstat_lsk(char s, int r, int) {
-  if (s == 'R' && r == 5) goto_page("DATA", 2, true);
-  else if (s == 'L' && r == 5 && fms_dual()) CTX.adc_xfl = !CTX.adc_xfl;
-}
 
 // ---------------------------------------------------------------- HOLD POS / DEFINE POS
 static void holdpos_open() { CTX.hp_has = true; CTX.hp_lat = POS.lat; CTX.hp_lon = POS.lon; }
@@ -223,19 +78,6 @@ static void disk_lsk(char s, int r, int) {
   else if (s == 'L' && r == 4) { dump_state("data recording"); flash("DATA RECORDED"); }
   else if (s == 'R' && r == 5) go_back();
 }
-static void maint_build(View &v, int) {
-  v.title = "MAINT";
-  PL(v, 3, "CONFIG"); PL(v, 5, "STATIC TEST"); PL(v, 7, "DYNAMIC TEST"); PL(v, 9, "S/W VERS");
-  PR(v, 5, "MAINT LOG"); PR(v, 7, "CLEAR LOG"); PR(v, 11, "RETURN");
-}
-static void maint_lsk(char s, int r, int) {
-  if (s == 'L' && r == 1) goto_page("CONFIG");
-  else if (s == 'L' && (r == 2 || r == 3)) flash(POS.on_ground ? "TEST PASSED" : "ON GROUND ONLY");
-  else if (s == 'L' && r == 4) goto_page("SWVERS");
-  else if (s == 'R' && r == 2) goto_page("MAINTLOG");
-  else if (s == 'R' && r == 3) { DBG_errors = 0; DBG_last_error = ""; flash("LOG CLEARED"); }
-  else if (s == 'R' && r == 5) goto_page("DATA");
-}
 static void config_build(View &v, int) {
   v.title = "CONFIG"; v.nopage = true;
   bool dual = fms_dual();
@@ -243,8 +85,6 @@ static void config_build(View &v, int) {
   LBR(v, 2, "SCN");   // (the version itself: config_build_new, fms_sw.cpp)
   if (dual) { LB(v, 10, 1, "DUAL FMS CONFIG"); PL(v, 11, SETTINGS.dual_sync ? "SYNC+INIT XFILL" : "XFILL (PULL)"); }
   LB(v, 4, 1, "SENSORS"); T(v, 5, 1, "GPS1 ADC", C_G); LBR(v, 4, "NAV DB"); TR(v, 5, navdb::cycle(), C_G);
-  LB(v, 6, 1, "STEERING"); T(v, 7, 1, "AFCS ROLL", C_G);
-  LBR(v, 8, "VNAV"); TR(v, 9, "COUPLED", C_G);
   PR(v, 11, "RETURN");
 }
 static void config_lsk(char s, int r, int) {
@@ -253,14 +93,6 @@ static void config_lsk(char s, int r, int) {
     if (!POS.on_ground) { flash("ON GROUND ONLY"); return; }
     fms_sync_option(!SETTINGS.dual_sync);
   }
-}
-static void swvers_build(View &v, int) {
-  v.title = "S/W VERSIONS"; v.nopage = true;
-  LB(v, 2, 1, "FMC"); T(v, 3, 1, "602.0", C_G); LBR(v, 2, "AUX"); TR(v, 3, "2.1", C_G);
-  LB(v, 4, 1, "ANA"); T(v, 5, 1, "A", C_G); LBR(v, 4, "BSTRP"); TR(v, 5, "1.1", C_G);
-  LB(v, 6, 1, "ARINC"); T(v, 7, 1, "11", C_G); LBR(v, 6, "ASCB"); TR(v, 7, "----", C_G);
-  LB(v, 8, 1, "NAV DB"); T(v, 9, 1, navdb::cycle(), C_G);
-  PR(v, 11, "RETURN");
 }
 static void maintlog_build(View &v, int) {
   v.title = "MAINT LOG"; v.nopage = true;
@@ -874,15 +706,10 @@ static void holdentry_lsk(char s, int r, int) {
 }
 
 #define PG(name, n, b, l, o, menu, pn, en, fl) static const Page P_##b = {name, n, b, l, o, menu, nullptr, pn, nullptr, en, nullptr, fl};
-static const Page P_data_build = {"DATA", four, data_build, data_lsk, data_open, nullptr, nullptr, nullptr, data_on_list, nullptr, nullptr, data_fields};
-PG("GPSSTAT", two, gpsstat_build, gpsstat_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
-PG("ADCSTAT", nullptr, adcstat_build, adcstat_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("HOLDPOS", nullptr, holdpos_build, holdpos_lsk, holdpos_open, nullptr, nullptr, nullptr, nullptr)
 PG("DEFPOS", nullptr, defpos_build, defpos_lsk, nullptr, nullptr, nullptr, nullptr, defpos_fields)
 PG("DISK", nullptr, disk_build, disk_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
-PG("MAINT", nullptr, maint_build, maint_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("CONFIG", nullptr, config_build, config_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
-PG("SWVERS", nullptr, swvers_build, ret_back, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("MAINTLOG", nullptr, maintlog_build, maintlog_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("PLTMENU", nullptr, pltmenu_build, pltmenu_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
 PG("PSID", nullptr, pd_PSID, pd_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
@@ -904,8 +731,8 @@ PG("FLTLOG", nullptr, fltlog_build, ret_back, nullptr, nullptr, nullptr, nullptr
 PG("HOLDENTRY", nullptr, holdentry_build, holdentry_lsk, nullptr, nullptr, nullptr, nullptr, nullptr)
 #undef PG
 void pages2_register_a() {
-  const Page *L[] = {&P_data_build, &P_gpsstat_build, &P_adcstat_build, &P_holdpos_build, &P_defpos_build, &P_disk_build,
-                     &P_maint_build, &P_config_build, &P_swvers_build, &P_maintlog_build, &P_pltmenu_build, &P_pd_PSID, &P_pd_PSTAR,
+  const Page *L[] = {&P_holdpos_build, &P_defpos_build, &P_disk_build,
+                     &P_config_build, &P_maintlog_build, &P_pltmenu_build, &P_pd_PSID, &P_pd_PSTAR,
                      &P_pd_PAPPR, &P_pd_PRWY, &P_pd_PAPT, &P_pd_PALIGN, &P_navdata_build, &P_ndproc_build, &P_ndlegs_build,
                      &P_ndrwy_build, &P_ndawy_build, &P_fplmenu_build, &P_fplwind_build, &P_apprplan_build, &P_raim_build,
                      &P_fltlog_build, &P_holdentry_build};

@@ -496,6 +496,7 @@ static int legs_to_items(const navdb::CifpLeg *const *legs, int nlegs, const Pro
       }
       char d4 = (std::strlen(l->desc) >= 4) ? l->desc[3] : 0;
       if (!std::strcmp(kind, "APP") && d4 == 'F') it->faf = true;
+      if (!std::strcmp(kind, "APP") && d4 == 'I') it->capf = Item::CAPF;
       if (!std::strcmp(kind, "APP") && !after_map && d4 == 'M') {
         it->map = true;
         if (n < maxi) { Item e; e.uid = new_uid(); e.t = IT_EOA; e.label = "*EOA*"; e.proc = "APP"; items[n++] = e; }
@@ -650,7 +651,7 @@ bool load_departure(const char *rw, const char *sid, const char *trans, const ch
     const Item &after = IT(ai), &last = s_ins[nins - 1];
     if (after.t == IT_WPT && last.t == IT_WPT) {
       if (after.w.id == last.w.id && !(after.proc == "DEST")) fpl_remove(ai);
-      else if (!(after.proc == "DEST") && !dct_joins_item(nins > 1 && s_ins[nins - 2].t == IT_WPT ? &s_ins[nins - 2].w : nullptr, last.w, after, ai + 1 <= FPL.n ? &IT(ai + 1) : nullptr)) { Item d = item_disc("*NO LINK*"); d.dep = true; fpl_insert(ai, d); }
+      else if (!(after.proc == "DEST")) { Item d = item_disc("*NO LINK*"); d.dep = true; fpl_insert(ai, d); }
     }
   }
   FPL.dep.rwy = rw ? rw : ""; FPL.dep.sid = sid ? sid : ""; FPL.dep.trans = trans ? trans : "";
@@ -672,8 +673,7 @@ bool load_arrival(const char *star, const char *strans, const char *app, const c
   int nins = 0;
   int di = dest_index();
   const Wpt *prevw = nullptr; Wpt pw;
-  Wpt pp; bool pp_ok = false;   // the route waypoint before it
-  for (int k = di - 1; k >= 1; k--) if (IT(k).t == IT_WPT) { pw = IT(k).w; prevw = &pw; const int q = prev_wpt_index(k); if (q) { pp = IT(q).w; pp_ok = true; } break; }
+  for (int k = di - 1; k >= 1; k--) if (IT(k).t == IT_WPT) { pw = IT(k).w; prevw = &pw; break; }
   if (star) {
     int nl = proc_legs(icao, navdb::CIFP_STAR, star, rw, strans, s_legs, 400);
     ProcCtx c{"STAR", icao, star, prevw, 10000};
@@ -713,8 +713,6 @@ bool load_arrival(const char *star, const char *strans, const char *app, const c
     int k = di - 1;
     while (k > 0 && IT(k).t != IT_WPT) k--;
     if (k > 0 && !(IT(k).proc == "ORIG")) { if (IT(k).proc.empty() && !IT(k).via.empty()) s_ins[0].via = IT(k).via; fpl_remove(k); di--; }   // via: the airway up to here stays known (FPL CLR)
-  } else if (nins > 0 && prevw && star && s_ins[0].t == IT_WPT && dct_joins_item(pp_ok ? &pp : nullptr, *prevw, s_ins[0], nins > 1 ? &s_ins[1] : nullptr)) {
-    dlog(0, "arrival: %s -> %s linked direct", prevw->id.c(), s_ins[0].w.id.c());
   } else if (nins > 0 && prevw && star) {
     for (int i = nins; i > 0; i--) s_ins[i] = s_ins[i - 1];
     Item d = item_disc("*NO LINK*"); d.arr = true; s_ins[0] = d; nins++;
@@ -891,8 +889,11 @@ static bool load_sink(const char *tag, const unsigned char *b, unsigned n) {
   else if (!std::strcmp(tag, "SETTINGS")) {
     static_assert(offsetof(Settings, disp_off) - offsetof(Settings, dual_sync) >= 2, "dual_set must fit the padding of the saved layout");
     cp(&SETTINGS, sizeof SETTINGS, 0);
-    if (SETTINGS.dual_set != 2) { SETTINGS.dual_sync = false; SETTINGS.dual_set = 2; dlog(0, "saved state: dual FMS set to independent (XFILL)"); }
-    sw_saved();
+    if (SETTINGS.dual_set < 2 || SETTINGS.dual_set > SET_MARK) { SETTINGS.dual_sync = false; SETTINGS.dual_set = 2; dlog(0, "saved state: dual FMS set to independent (XFILL)"); }
+    if (SETTINGS.dual_set == 2) {
+      if (SETTINGS.def_vs == 1500) SETTINGS.def_vs = DH8D_DEF_VS;
+      SETTINGS.dual_set = SET_MARK;
+    }
   }
   else if (!std::strcmp(tag, "HOPLOG")) { cp(&DL.logon, sizeof DL.logon, -1); DL.logon.s[sizeof DL.logon.s - 1] = 0; }
   else if (!std::strcmp(tag, "FUELD")) cp(&FUELD, sizeof FUELD, 1);

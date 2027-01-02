@@ -63,7 +63,7 @@ static const AFont F_ACT = {28, 42.5f, 35.3f, 6.2f, 0},
                    F_TTL = {27, 36, 43, 5.4f, 2},          // vertical titles (27 x 36); pitch = vertical
                    F_CND = {21.5f, 35, 26.5f, 5.0f, 3},    // INT section, condensed (21.5 x 35, pitch 26.5)
                    F_OPT = {23.5f, 35, 28.5f, 5.0f, 4},    // options, channels
-                   F_SUM = {20, 27, 41, 4.2f, 5},          // volume summary titles (20 x 27); pitch = vertical
+                   F_SUM = {20, 27, 39, 4.2f, 5},          // volume summary titles (20 x 27); pitch = vertical
                    F_TST = {34.6f, 43.2f, 44.3f, 6.6f, 6}, // power-up test (0.06 of the glass height)
                    F_HLD = {20, 35, 24.5f, 4.8f, 7},       // held DME frequency
                    F_LEG = {21.5f, 27, 28.5f, 4.4f, 8};    // its legend DME
@@ -262,7 +262,7 @@ static void radio_sec(int u, float x, float y, int sec, bool iv = false) {
   // section only says SBY CTL
   freq_str(sec, sec_hz(sec, true), a, sizeof a);
   if (sec == RS_VHF1 && RV.scom_mode) { txt(x + 104, y + YA + 4, "SBY CTL", F_OPT, A_GRN); return; }
-  if (vor && ok && RV.auto_t[r] > 0) txt(x + 352, y + YA, "AUTO", F_ACT, A_GRN, RIGHT);
+  if (vor && ok && RV.auto_t[r] > 0) txt(x + 112, y + YA, "AUTO", F_ACT, A_GRN);
   else if (hold && ok && ru.sel == sec) inv(freq_x(x, a, F_ACT, adf, 352), y + YA, a, F_ACT, A_CYN, LEFT, 5, 4);   // tuned directly
   else if (sec_hz(sec, true) > 0) txt(freq_x(x, a, F_ACT, adf, 352), y + YA, a, F_ACT, ok ? A_GRN : A_WHT);
   // second line, left: Tx, SQL struck through while the squelch test runs, MKR HI (marker sensitivity, NAV 1), the ADF mode in white
@@ -327,7 +327,8 @@ static void atc_sec(int u) {
   const RadioUnit &ru = RV.u[u];
   const float x = 360, y = 540;
   char t[8];
-  std::snprintf(t, sizeof t, "ATC%d", RV.atc_unit); vtitle(x, y, t, false, RS_ATC);
+  if (RV.xpdr_on) std::snprintf(t, sizeof t, "ATC%d", RV.atc_unit); else std::snprintf(t, sizeof t, "ATC");
+  vtitle(x, y, t, false, RS_ATC);
   const bool pw = eqp(EQ_XPDR), dead = RV.atc_fail || !pw;
   std::snprintf(t, sizeof t, "%02d %02d", RV.xpdr / 100, RV.xpdr % 100); txt(x + 99, y + YA + 2, t, F_ACT, dead ? A_WHT : A_GRN);
   if (RV.ident && !dead) txt(x + 352, y + YA + 6, "ID", F_CND, A_GRN, RIGHT);   // place: estimate
@@ -352,12 +353,13 @@ static void page_main2(int u) {
   // row 3: all volumes: six on the left, ADF 1 / 2 and MKR beside them, SPKR at the right edge
   static const int V[10] = {VS_VHF1, VS_VHF2, VS_VOR1, VS_VOR2, VS_DME1, VS_DME2, VS_ADF1, VS_ADF2, VS_MKR, VS_SPKR};
   for (int i = 0; i < 10; i++) {
-    const float xc = i < 6 ? 33 + i * 57.f : i == 9 ? 660.f : 380 + (i - 6) * 57.f, y = 360;
+    static const float XC[10] = {46, 98, 150, 200, 252, 303, 380, 434, 484, 636};
+    const float xc = XC[i], y = 360;
     const char *t = V[i] == VS_VOR1 ? sec_name(RS_VOR1) : V[i] == VS_VOR2 ? sec_name(RS_VOR2) : V[i] == VS_VHF1 ? "VHF1" : V[i] == VS_VHF2 ? "VHF2" :
                     V[i] == VS_DME1 ? "DME1" : V[i] == VS_DME2 ? "DME2" : V[i] == VS_ADF1 ? "ADF1" : V[i] == VS_ADF2 ? "ADF2" : V[i] == VS_MKR ? "MKR" : "SPKR";
-    dump('W', '-', xc - F_SUM.w / 2 - 2, y + 13, F_SUM.w, ((float)std::strlen(t) - 1) * F_SUM.pitch + F_SUM.h, t);
-    run_text(xc - F_SUM.w / 2 - 2, y + 13, 0, F_SUM.pitch, t, F_SUM, A_WHT, true);
-    bar(xc + 12, y + 60, 17, 103, 3.f, RV.vol[u][V[i]], RV.vol_on[u][V[i]]);
+    dump('W', '-', xc - F_SUM.w / 2, y + 16.5f, F_SUM.w, ((float)std::strlen(t) - 1) * F_SUM.pitch + F_SUM.h, t);
+    run_text(xc - F_SUM.w / 2, y + 16.5f, 0, F_SUM.pitch, t, F_SUM, A_WHT, true);
+    bar(xc + 14, y + 56, 15, 100, 3.f, RV.vol[u][V[i]], RV.vol_on[u][V[i]]);
   }
 }
 static void page_chan(int u) {
@@ -365,35 +367,34 @@ static void page_chan(int u) {
   const int s = ru.exp;
   vdiv(0, 720); for (int i = 1; i < 4; i++) hdiv(i * 180.f);
   {
-    if (s == RS_VHF3) inv(342, 13, "VHF3", F_SBY, A_WHT, RIGHT); else txt(342, 13, "VHF3", F_SBY, A_WHT, RIGHT);
+    auto name = [&](float x, float yc, const char *t, int sec) { if (sec == s) inv(x, yc - F_OPT.h / 2, t, F_OPT, A_WHT); else txt(x, yc - F_OPT.h / 2, t, F_OPT, A_WHT); };
+    name(229, 28, "VHF3", RS_VHF3);
     static const char *N[2][3] = {{"VHF1", "VOR1/ILS1", "ADF1"}, {"VHF2", "VOR2/ILS2", "ADF2"}};
     static const int R[2][3] = {{RS_VHF1, RS_VOR1, RS_ADF1}, {RS_VHF2, RS_VOR2, RS_ADF2}};
-    for (int c = 0; c < 2; c++) for (int i = 0; i < 3; i++) {
-      const float x = c * 360 + 20.f, y = 13 + i * 58.f;
-      if (R[c][i] == s) inv(x, y, N[c][i], F_SBY, A_WHT); else txt(x, y, N[c][i], F_SBY, A_WHT);
-    }
+    static const float YC[3] = {28, 86, 138};
+    for (int c = 0; c < 2; c++) for (int i = 0; i < 3; i++) name(c ? 374.f : 26.f, YC[i], N[c][i], R[c][i]);
   }
   for (int c = 0; c < 8 && s >= 0 && s < RS_NSEC; c++) {
-    const float x = c < 4 ? 0.f : 360.f, y = 180.f + (c % 4) / 2 * 180 + (c & 1 ? 107 : 48);
+    const float x = c < 4 ? 26.f : 380.f, y = 180.f + (c % 4) / 2 * 180 + (c & 1 ? 127.5f : 7.5f);
     char b[16]; std::snprintf(b, sizeof b, "CH%d", c + 1);
-    txt(x + 12, y, b, F_OPT, A_WHT);
+    txt(x, y, b, F_OPT, A_WHT);
     freq_str(s, RV.chan[s][c], b, sizeof b);
-    if (ru.exp_line == c) inv(x + 346, y, b, F_OPT, A_CYN, RIGHT); else txt(x + 346, y, b, F_OPT, A_CYN, RIGHT);
+    if (ru.exp_line == c) inv(x + 287, y, b, F_OPT, A_CYN, RIGHT, 7, 4.5f); else txt(x + 287, y, b, F_OPT, A_CYN, RIGHT);
   }
 }
 static void page_atc(int u) {
   vdiv(62, 720); for (int i = 1; i < 4; i++) hdiv(i * 180.f);
   rc(236, 7, 251, 52, A_WHT.c);
   dump('K', 'W', 250, 15, gw("TCAS/ATC", F_OPT), F_OPT.h, "TCAS/ATC"); run_text(250, 15, F_OPT.pitch, 0, "TCAS/ATC", F_OPT, A_BLK, false);
-  opt(17, 90, "REL", !RV.tcas_abs); opt(17, 146, "ABS", RV.tcas_abs);
-  opt(17, 206, "ABOVE", RV.tcas_vert == 0); opt(17, 268, "NORM", RV.tcas_vert == 1); opt(17, 326, "BELOW", RV.tcas_vert == 2);
-  opt(17, 386, "TA/RA", RV.tcas_mode == 2); opt(17, 448, "TA ONLY", RV.tcas_mode == 1); opt(17, 506, "STBY", RV.tcas_mode == 0);
-  opt(583, 90, "TEST", W2.tcas_test || RV.atc_test_t > 0);
-  opt(583, 206, "ALT1", RV.alt_src == 1); opt(583, 268, "OFF", RV.alt_src == 0); opt(583, 326, "ALT2", RV.alt_src == 2);
-  opt(583, 386, "ATC1", RV.xpdr_on && RV.atc_unit == 1); opt(583, 448, "SBY", !RV.xpdr_on); opt(583, 506, "ATC2", RV.xpdr_on && RV.atc_unit == 2);
-  for (int k = 0; k < 2; k++) if (RV.atc_res[k]) txt(560, (k ? 506 : 386) - 17.5f, RV.atc_res[k] == 1 ? "OK" : "FAIL", F_OPT, RV.atc_res[k] == 1 ? A_GRN : A_RED, RIGHT);
-  if (RV.alt_rep_fail) txt(560, (RV.alt_src == 2 ? 326 : 206) - 17.5f, "FAIL", F_OPT, A_RED, RIGHT);
-  if (RV.alt_rep_fail || RV.atc_fail || W2.tcas_fail) txt(236, 386 - 17.5f, "FAIL", F_OPT, A_RED);
+  opt(43, 51, "REL", !RV.tcas_abs); opt(43, 121, "ABS", RV.tcas_abs);
+  opt(43, 211, "ABOVE", RV.tcas_vert == 0); opt(43, 262.5f, "NORM", RV.tcas_vert == 1); opt(43, 319, "BELOW", RV.tcas_vert == 2);
+  opt(43, 393, "TA/RA", RV.tcas_mode == 2); opt(43, 447, "TA ONLY", RV.tcas_mode == 1); opt(43, 495, "STBY", RV.tcas_mode == 0);
+  opt(567, 84, "TEST", W2.tcas_test || RV.atc_test_t > 0);
+  opt(571, 209, "ALT1", RV.alt_src == 1); opt(571, 262, "OFF", RV.alt_src == 0); opt(571, 318, "ALT2", RV.alt_src == 2);
+  opt(571, 393, "ATC1", RV.xpdr_on && RV.atc_unit == 1); opt(571, 445, "SBY", !RV.xpdr_on); opt(571, 497, "ATC2", RV.xpdr_on && RV.atc_unit == 2);
+  for (int k = 0; k < 2; k++) if (RV.atc_res[k]) txt(450, (k ? 497 : 393) - 17.5f, RV.atc_res[k] == 1 ? "OK" : "FAIL", F_OPT, RV.atc_res[k] == 1 ? A_GRN : A_RED);
+  if (RV.alt_rep_fail) txt(450, (RV.alt_src == 2 ? 318 : 209) - 17.5f, "FAIL", F_OPT, A_RED);
+  if (RV.alt_rep_fail || RV.atc_fail || W2.tcas_fail) txt(236, 393 - 17.5f, "FAIL", F_OPT, A_RED);
 }
 static void page_exp(int u) {
   const RadioUnit &ru = RV.u[u];
@@ -401,23 +402,23 @@ static void page_exp(int u) {
   vdiv(0, 720); for (int i = 1; i < 4; i++) hdiv(i * 180.f);
   if (s < 0 || s >= RS_NSEC) return;
   radio_sec(u, 0, 0, s, true);
-  txt(198, 450 - 17.5f, "CHANNELS", F_OPT, A_WHT, CENTER);
+  txt(193, 447 - 17.5f, "CHANNELS", F_OPT, A_WHT, CENTER);
   if (ru.pg == PG_EXP_VHF) {
-    opt(690, 270, "TEST", RV.sql_t[s == RS_VHF1 ? 0 : s == RS_VHF2 ? 1 : 2] > 0, RIGHT);
+    opt(594, 266.5f, "TEST", RV.sql_t[s == RS_VHF1 ? 0 : s == RS_VHF2 ? 1 : 2] > 0, CENTER);
   } else if (ru.pg == PG_EXP_VOR) {
     const int r = s == RS_VOR2 ? 1 : 0;
     vtitle(360, 0, r ? "DME2" : "DME1"); vol(u, 360, 0, r ? VS_DME2 : VS_DME1);
-    opt(198, 270, "FMS TUNE", RV.fms_tune[r], CENTER);
-    opt(540, 270, "MKR TEST", NAUX.mkr_test_t > 0, CENTER);
-    txt(540, 404 - 17.5f, "MKR SENS", F_OPT, A_WHT, CENTER);
-    opt(470, 506, "HI", NAUX.mkr_hi, CENTER); opt(622, 506, "LO", !NAUX.mkr_hi, CENTER);
+    opt(210, 269.5f, "FMS TUNE", RV.fms_tune[r], CENTER);
+    opt(556, 272, "MKR TEST", NAUX.mkr_test_t > 0, CENTER);
+    txt(556, 388 - 17.5f, "MKR SENS", F_OPT, A_WHT, CENTER);
+    opt(476, 503.5f, "HI", NAUX.mkr_hi, CENTER); opt(664, 501, "LO", !NAUX.mkr_hi, CENTER);
   } else {
     const int r = s == RS_ADF2 ? 1 : 0;
-    opt(700, 34, "ADF", !RV.adf_mode[r], RIGHT); opt(700, 146, "ANT", RV.adf_mode[r], RIGHT);
-    opt(236, 210, "0.5 KHZ", RV.adf_half[r], RIGHT); opt(236, 326, "1 KHZ", !RV.adf_half[r], RIGHT);
-    opt(690, 270, "TEST", RV.adf_test_t[r] > 0, RIGHT);
-    if (RV.adf_ok_t[r] > 0) txt(540, 270 - 17.5f, "OK", F_OPT, A_GRN, RIGHT);
-    opt(470, 390, "BFO ON", RV.adf_bfo[r]); opt(470, 502, "BFO OFF", !RV.adf_bfo[r]);
+    opt(555, 30, "ADF", !RV.adf_mode[r], CENTER); opt(555, 143, "ANT", RV.adf_mode[r], CENTER);
+    opt(119, 210, "0.5 KHZ", RV.adf_half[r]); opt(119, 324, "1 KHZ", !RV.adf_half[r]);
+    opt(610, 272, "TEST", RV.adf_test_t[r] > 0, CENTER);
+    if (RV.adf_ok_t[r] > 0) txt(530, 272 - 17.5f, "OK", F_OPT, A_GRN, RIGHT);
+    opt(446, 390, "BFO ON", RV.adf_bfo[r]); opt(446, 501, "BFO OFF", !RV.adf_bfo[r]);
   }
 }
 static void page_cds(int u) {

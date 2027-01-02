@@ -42,8 +42,6 @@ bool fpl_wind_at(int k, double *wd, double *ws);
 const char *nav_status(int *col);
 void nav_top(View &v, bool nxmode, bool notimes = false);
 void nav_bottom(View &v, bool no_row11 = false);
-void dim_inset_build(View &v);
-void dim_inset_lsk(int r);
 const Wpt *ref_pos(Wpt *tmp);
 // waypoint confirmation (WPT INFO page)
 void confirm_wpt(const Wpt *cands, int n, WptCb on_accept);
@@ -56,15 +54,11 @@ int item_hold_k(int k);                // FPL line k is an IT_HOLD of the curren
 extern const char *MON[12];
 void def_reset();
 bool sw_press_filter(const char *key);
-void sw_dim_build(View &v);              // ON/OFF DIM window of the active version
-void sw_dim_lsk(int r);
 bool sw_draw_screen(View &v);
 void sw_post_build(View &v, const Page *p);
-bool sw_title(View &v, const Page *p, bool msgs, bool flashing);
+void sw_title(View &v, const Page *p, bool msgs, bool flashing);
 void sw_static_test();
-void sw_reset_all();
 void sw_tick(double dt);
-const char *sw_other();
 void s2_dim_build(View &v);
 void s2_dim_lsk(int r);
 bool fms_indep_mark();

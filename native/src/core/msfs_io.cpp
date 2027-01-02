@@ -38,7 +38,7 @@ char *g_fbuf = nullptr;
 size_t g_fsize = 0;
 const char *PRE[] = {"./", "", "/", ".\\", "\\"};   // "./" = package root (the vfs form MSFS accepts)
 const int NPRE = 5;
-const char *BASE = "html_ui/Pages/VCockpit/Instruments/" DH8_INSTR_DIR "/SASL/";
+const char *BASE = "html_ui/Pages/VCockpit/Instruments/" DH8_INSTR_DIR "/DATA/";
 inline unsigned tok_of(void *ud) { return (unsigned)(uintptr_t)ud; }
 #ifdef DH8_MSFS2020
 void f_close() { g_fh = 0; }

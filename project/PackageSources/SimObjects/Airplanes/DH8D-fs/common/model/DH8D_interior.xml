@@ -28344,6 +28344,29 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 				<VISIBILITY_CODE>(L:DH8D_OPT_YOKEHUB, number) 0 &gt; (L:XMLVAR_YokeHidden2, number) 0 == and</VISIBILITY_CODE>
 			</UseTemplate>
 		</Component>
+		<Component ID="CLK_EFB_HIDE" Node="EFB_BASE_clk">
+			<MouseRect>
+				<IMCursorsInstances><IMDefault><Cursor>Hand</Cursor></IMDefault><IMDrag><Cursor>Hand</Cursor></IMDrag></IMCursorsInstances>
+				<IMMouseFlagsInstances><IMDefault>LeftSingle</IMDefault><IMDrag>Lock+Unlock</IMDrag></IMMouseFlagsInstances>
+				<IMTooltipsInstances><IMDefault><TooltipID>Tablet: hide / show (click the base of its mount)</TooltipID></IMDefault></IMTooltipsInstances>
+				<Lock>False</Lock>
+				<LockFlagsTemporary>LeftSingle</LockFlagsTemporary>
+				<CallbackCode><IMCodeInstances><IMDefault>(M:Event) &apos;LeftSingle&apos; scmi 0 == if{ (L:DH8D_EFB_HIDE, number) 0 == (&gt;L:DH8D_EFB_HIDE, number) quit }</IMDefault><IMDrag>(M:Event) &apos;Lock&apos; scmi 0 == if{ (L:DH8D_EFB_HIDE, number) 0 == (&gt;L:DH8D_EFB_HIDE, number) quit } (M:Event) &apos;Unlock&apos; scmi 0 == if{  quit }</IMDrag></IMCodeInstances></CallbackCode>
+			</MouseRect>
+		</Component>
+		<Component ID="ANIM_EFB_TURN">
+			<UseTemplate Name="ASOBO_GT_Anim_Code">
+				<ANIM_NAME>EFB_TURN_anim</ANIM_NAME>
+				<ANIM_CODE>(L:DH8D_EFB_TURN) 100 * 0 max 100 min</ANIM_CODE>
+				<ANIM_LENGTH>100</ANIM_LENGTH>
+				<ANIM_LAG>0</ANIM_LAG>
+			</UseTemplate>
+		</Component>
+		<Component ID="VIS_EFB_TAB" Node="EFB_TAB">
+			<UseTemplate Name="ASOBO_GT_Visibility_Code">
+				<VISIBILITY_CODE>(L:DH8D_EFB_HIDE, number) 0 ==</VISIBILITY_CODE>
+			</UseTemplate>
+		</Component>
 		<Component ID="VIS_YOKE_WEAR1_L" Node="YOKE_WEAR1_L">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
 				<VISIBILITY_CODE>(L:DH8D_YOKE_WEAR, number) 1 == (L:XMLVAR_YokeHidden1, number) 0 == and</VISIBILITY_CODE>
@@ -30950,7 +30973,6 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 			<MouseRect>
 				<IMCursorsInstances><IMDefault><Cursor>Hand</Cursor></IMDefault><IMDrag><Cursor>Hand</Cursor></IMDrag></IMCursorsInstances>
 				<IMMouseFlagsInstances><IMDefault>LeftSingle+LeftRelease+LeftDrag+Move+WheelUp+WheelDown+Leave</IMDefault><IMDrag>Lock+Unlock+Leave</IMDrag></IMMouseFlagsInstances>
-				<IMTooltipsInstances><IMDefault><TooltipID>EFB touchscreen</TooltipID></IMDefault></IMTooltipsInstances>
 				<Disabled>True</Disabled>
 				<PrioritizeVCockpits>True</PrioritizeVCockpits>
 				<CallbackCode><IMCodeInstances><IMDefault>0</IMDefault><IMDrag>0</IMDrag></IMCodeInstances></CallbackCode>
@@ -31345,33 +31367,6 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 			</UseTemplate>
 		</Component>
 		<!-- interior_lods.py: end -->
-		<!-- cabin_outside.py: daylight on the seats of the outside copies -->
-		<Component ID="EMI_OUTSIDE_CAB_SEATS_1" Node="CAB_SEATS_1">
-			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
-				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
-			</UseTemplate>
-		</Component>
-		<Component ID="EMI_OUTSIDE_CAB_SEATS_2" Node="CAB_SEATS_2">
-			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
-				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
-			</UseTemplate>
-		</Component>
-		<Component ID="EMI_OUTSIDE_CAB_SEATS_3" Node="CAB_SEATS_3">
-			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
-				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
-			</UseTemplate>
-		</Component>
-		<Component ID="EMI_OUTSIDE_CAB_SEATS_4" Node="CAB_SEATS_4">
-			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
-				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
-			</UseTemplate>
-		</Component>
-		<Component ID="EMI_OUTSIDE_CAB_SEATS_5" Node="CAB_SEATS_5">
-			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
-				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
-			</UseTemplate>
-		</Component>
-		<!-- cabin_outside.py: end -->
 		
 		<Component ID="VIS_CAB_SEATU_1" Node="CAB_SEATU_1">
 			<UseTemplate Name="ASOBO_GT_Visibility_Code">
@@ -31424,5 +31419,42 @@ DIM</TooltipID></IMDefault></IMTooltipsInstances>
 			</UseTemplate>
 		</Component>
 		<!-- CABIN LAYERS end -->
+		<!-- cabin_outside.py: daylight on the seats of the outside copies -->
+		<Component ID="EMI_OUTSIDE_CAB_SEATS_1" Node="CAB_SEATS_1">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="EMI_OUTSIDE_CAB_SEATS_2" Node="CAB_SEATS_2">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="EMI_OUTSIDE_CAB_SEATS_3" Node="CAB_SEATS_3">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="EMI_OUTSIDE_CAB_SEATS_4" Node="CAB_SEATS_4">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="EMI_OUTSIDE_CAB_SEATS_5" Node="CAB_SEATS_5">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d *</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="EMI_OUTSIDE_CAB_SEAT_ATT_FWD" Node="CAB_SEAT_ATT_FWD">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d * (L:DH8D_CABL_ENT, number) (L:DH8D_LT_DAY, number) 0.375 max 1 min 1.48 * 0.48 - * 0 max 1 min (L:DH8D_LT_DAY, number) 0.375 max 1 min * 0.34 * max</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<Component ID="EMI_OUTSIDE_CAB_SEAT_ATT_AFT" Node="CAB_SEAT_ATT_AFT">
+			<UseTemplate Name="ASOBO_GT_Material_Emissive_Code">
+				<EMISSIVE_CODE>(L:DH8D_LT_DAY, number) 0.375 - 1.6 * 0 max 1 min d * (L:DH8D_CABL_ENT, number) (L:DH8D_LT_DAY, number) 0.375 max 1 min 1.48 * 0.48 - * 0 max 1 min (L:DH8D_LT_DAY, number) 0.375 max 1 min * 0.34 * max</EMISSIVE_CODE>
+			</UseTemplate>
+		</Component>
+		<!-- cabin_outside.py: end -->
 	</Behaviors>
 </ModelInfo>

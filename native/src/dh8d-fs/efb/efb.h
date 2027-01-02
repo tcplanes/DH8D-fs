@@ -13,7 +13,14 @@ namespace efb {
 void gauge_draw(NVGcontext *vg, int w, int h);           // gauge 1 draw (pixel size w x h of the VCockpit02 texture)
 void gauge_mouse(float x, float y, unsigned flags);      // gauge 1 mouse (pop-out window / 2024 gauge mouse handler)
 
-constexpr float SW = 1536, SH = 1024;                    // screen in px
+constexpr float FW = 1536, FH = 1024;                    
+inline float SW = FW, SH = FH;                           // screen in px as the pilot sees it: 1536 x 1024 lying, 1024 x 1536 upright
+inline bool upright() { return SH > SW; }
+void screen_turn(bool up);                               
+void screen_xy(float tx, float ty, float &x, float &y);  // point of the texture -> point of the screen
+void shell_turned();
+void app_page(float h);                                   // height of the page below y 64
+float app_bottom();                                      // lower end of the page that is being drawn: 1024, more on the upright screen
 enum { O_EFB = 686 };                                    // system order (after bridge 680, before the CWP 690)
 
 enum Page { P_HOME, P_SB, P_OFP, P_LOAD, P_PERF, P_GROUND, P_STATES, P_FAIL, P_SET, P_SYS, P_CALC, P_KNEE, P_CHARTS,
@@ -43,13 +50,18 @@ const char *app_disabled(int page);
 enum Gl { G_SB, G_OFP, G_LOAD, G_PERF, G_GROUND, G_STATE, G_FAIL, G_SET, G_SYS, G_CALC, G_KNEE, G_CHARTS, G_TABLET,
           G_SEARCH, G_TASK, G_SUN, G_BATT, G_BELL, G_CLOSE, G_MAX, G_RESTORE, G_MIN, G_POWER, G_USER, G_MOON, G_RESTART,
           G_CHEV_R, G_CHECK, G_INFO, G_WARN, G_SHORTCUT, G_PLUG,
-          G_THR, G_IMAGE, G_VOLUME, G_MUTE, G_SEND, G_ROTATE, G_PLANE, G_TUG, G_CHEV_D, G_CHEV_U, G_MINUS, G_PLUS };
+          G_THR, G_IMAGE, G_VOLUME, G_MUTE, G_SEND, G_ROTATE, G_PLANE, G_TUG, G_CHEV_D, G_CHEV_U, G_MINUS, G_PLUS, G_TURN_UP, G_TURN_DN };
 #ifdef DH8D_EFB_SMOKE
 void shell_dump();
 void smoke_reply(bool ok, const char *body, unsigned len, int http);   // a SimBrief answer (efb_simbrief.cpp)
 #endif
 
 // ---- settings (work file dh8d_efb.cfg) ---------------------------------------------------------------------------------
+#if defined(DH8_MSFS2020) || defined(DH8D_EFB_SMOKE)
+constexpr int COVERS_LOAD = 0;
+#else
+constexpr int COVERS_LOAD = 1;           // MSFS 2024: the pilot walks round the aircraft
+#endif
 struct Settings {
   char sb_id[40];
   int units_lb;            // 0 kg, 1 lb (display only; everything is kept in kg)
@@ -86,6 +98,8 @@ struct Settings {
   int spd_hide = 1;        // AIRSPEED LIMITATIONS placards on the hood: 0 shown, 1 hidden (default); L:DH8D_OPT_SPDPLAC 1 / 0 -> cockpit model
   int card_hide;           // speed booklet in the holder under the standby instrument: 0 shown (default), 1 taken out; L:DH8D_OPT_SPDCARD 1 / 0 -> cockpit model, dh8d_card.cpp
   int clip_hide = 0;       // clipboards on the control wheels: 0 shown (default), 1 taken off; L:DH8D_OPT_YOKECLIP 1 / 0 -> cockpit model
+  int tab_hide = 0;        // tablet and arm of its mount: 0 shown (default), 1 hidden, the base on the window stays; L:DH8D_EFB_HIDE, clicked on the base
+  int tab_up = 0;          // tablet: 0 lying (default), 1 upright; L:DH8D_EFB_TURN moves the tablet, turned with the button beside the sound icon
   int hub_blk = 0;         // covers on the hubs of the control wheels: 0 silver (default), 1 black; L:DH8D_OPT_YOKEHUB -> cockpit model
   int cab_enable = 1;      // passenger cabin: 1 on (default), 0 never drawn, its lamps and bins off; L:DH8D_CAB_ENABLE (cabin.cpp, dark plane behind the flight deck door)
   int cab_cover = 0;       // head rest covers: 0 match the livery (default), 1 none, 2..9 fixed covers, 10 cab_pack; L:DH8D_CAB_COVER (covers.cpp)
@@ -98,6 +112,7 @@ struct Settings {
   double cab_mus_vol = 0.5;
   int cab_always = 0;      // passenger cabin drawn also with the flight deck door closed; L:DH8D_CAB_ALWAYS (cabin.cpp)
   int ext_hal = 0;         // landing and taxi lamps: 0 LED (default), 1 halogen; L:DH8D_OPT_LDG_HAL and L:DH8D_OPT_TAXI_HAL (lampfx.cpp)
+  int covers = COVERS_LOAD;    // covers of a parked aircraft fitted when it loads cold and dark (walkaround.cpp)
   int pos_sec = 0;         // position lights: 0 primary (default), 1 secondary lamps; L:DH8D_OPT_POS_SEC (lights.cpp)
   int gnd_stby = 0;        
   int nws_yaw = 0;         // axis that turns the nose wheel: 0 tiller axis (default; pedals 8 deg), 1 yaw axis (70 deg); L:DH8D_OPT_NWS_YAW (airframe.cpp, fcs.cpp)
@@ -412,13 +427,14 @@ void mono(float x, float y, const char *s, float size, Col c, int align = L);
 float text_w(const char *s, float size);
 float text_wb(const char *s, float size);              // bold face
 void clip(float x, float y, float w, float h);            // scissor in page units (y down)
+void scissor(NVGcontext *vg, float x, float y, float w, float h, bool inside);   // scissor in screen px (y down) for own NanoVG calls, inside: cut with the one in force
 void unclip();
 // widgets: true when tapped this frame
 enum BtnStyle { B_NORMAL, B_ACCENT, B_GHOST, B_WARN, B_ON };
 bool button(float x, float y, float w, float h, const char *label, int style = B_NORMAL, bool enabled = true, float size = 30);
 bool button_t(float x, float y, float w, float h, const char *label, const char *tag, int style = B_NORMAL, bool enabled = true, float size = 30);
 bool hit(float x, float y, float w, float h, const char *tag);   // invisible tap area
-bool toggle(float x, float y, float w, const char *label, bool on, bool enabled = true);
+bool toggle(float x, float y, float w, const char *label, bool on, bool enabled = true, float size = 30);
 bool stepper(float x, float y, float w, const char *label, const char *value, int *delta, bool big = false);   // -/+ (delta -1/+1, big -10/+10)
 bool slider(float x, float y, float w, double *v, double lo, double hi);
 void card(float x, float y, float w, float h, const char *title = nullptr);
@@ -496,6 +512,7 @@ bool charts_available();
 
 // input state of the current frame (efb_ui.cpp)
 struct Input { bool tap; float tx, ty; bool held; float hx, hy; int wheel; float wx, wy; };   // screen px, y down
+void touch_clear();
 extern Input INP;
 void push_tap(float x, float y);
 void push_wheel(float x, float y, int n);

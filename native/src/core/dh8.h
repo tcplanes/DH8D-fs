@@ -49,6 +49,7 @@ double lvar_get(int id);
 void lvar_set(int id, double v);
 
 // ---- package files (async MSFS file API in the wasm; stdio in the desk twin) -------------------------------------------
+// rel = path below html_ui/Pages/VCockpit/Instruments/DH8D-fs/DATA/ (e.g. "nav/Custom Data/earth_fix.dat", "xp/rsbn.dat").
 // done() is called exactly once, from a later frame (or at once in the desk); data = nullptr if missing. The buffer is
 // freed after done() returns: copy what you keep. Private nav data: never log contents.
 typedef void (*FileDone)(const char *rel, const char *data, size_t len, void *ud);
@@ -57,6 +58,7 @@ void read_file(const char *rel, FileDone done, void *ud);
 // clicks reaction 5 (right after the adopt), main_panel 90 (components 91..99), overhead 100, animation 110,
 // electric 120, lights 130, apu 140, engines 150, fuel 160, hydro 170, kskv 180, start 190, controls 200, fire 210,
 // antiice 220, msrp 230, brakes 240, sounds 250, panels_2d 260, flight_card 270, efb 280, engine_study 290,
+// cockpit_look 300, ..., later scripts 500..599, switch_anim 1000 (last).
 struct System {
   const char *name;
   int order;

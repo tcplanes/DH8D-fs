@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include "efb.h"
+#include "../walk.h"
 #include "../rec.h"
 #include "../sys.h"
 #include "../coldsoak.h"
@@ -14,7 +15,7 @@ using namespace ui;
 
 static Col lime() { const Pal &p = P(); return SET.dark ? p.accent : p.mid; }
 
-static bool g_push_ui = false;
+static bool g_push_ui = false, g_cov_ui = false;
 static void draw_pushback() {
   const Pal &p = P();
   card(780, 490, 716, 514, "Pushback");
@@ -40,6 +41,32 @@ static void draw_pushback() {
   text(804, 918, "Turn = where the tail goes. Chocks away, parking brake off to push.", 19, p.sub);
   if (button_t(804, 934, 668, 56, "Back to fuel and passengers", "push:close", B_GHOST, true, 25)) g_push_ui = false;
 }
+static void draw_covers() {              // covers of the parked aircraft, one switch each, in the order of a walk round the nose and to both engines
+  const Pal &p = P();
+  const int n = walk::fitted();
+  card(780, 490, 716, 514, "Covers");
+  if (n) textf(1472, 534, 25, p.warn, R, "%d of %d fitted", n, (int)walk::N); else text(1472, 534, "all removed", 25, p.sub, R, true);
+  static const char *kLab[3][2] = {{"Left pitot", "Right pitot"}, {"Left stall vane", "Right stall vane"}, {"Eng 1 + prop tie", "Eng 2 + prop tie"}};
+  static const int kRow[3][2] = {{walk::PIT_L, walk::PIT_R}, {walk::AOA_L, walk::AOA_R}, {walk::INT_L, walk::INT_R}};
+  for (int r = 0; r < 3; r++) for (int s = 0; s < 2; s++) {
+    const int i = kRow[r][s]; const bool f = walk::on(i);
+    if (!toggle(804.f + s * 354, 556.f + r * 64, 314, kLab[r][s], f, true, 25)) continue;
+    if (const char *why = walk::set(i, !f)) toast(T_WARN, "%s cover: %s", walk::name(i), why);
+  }
+  if (button_t(804, 752, 320, 50, "Fit all", "cov:fit", B_NORMAL, n < walk::N, 27)) if (const char *why = walk::set_all(true)) toast(T_WARN, "Covers: %s", why);
+  if (button_t(1152, 752, 320, 50, "Remove all", "cov:off", B_ACCENT, n > 0, 27)) { if (const char *why = walk::set_all(false)) toast(T_WARN, "Covers: %s", why); else toast(T_OK, "All covers removed"); }
+  text(804, 846, "Covers and ties on in Cold & Dark:", 24, p.text);          // the same choice as on the Cold & dark state
+  if (button_t(1236, 814, 112, 46, "YES", "cov:cold:yes", SET.covers ? B_ON : B_NORMAL, true, 23)) { walk::cold_covers(true); save_settings(); }
+  if (button_t(1360, 814, 112, 46, "NO", "cov:cold:no", SET.covers ? B_NORMAL : B_ON, true, 23)) { walk::cold_covers(false); save_settings(); }
+  text(804, 888, "Lack of instrument readouts and engine faults when covers are not removed", 18, p.sub);
+  text(804, 914, "are simulated. Remember to remove the covers during walkaround.", 18, p.sub);
+#ifdef DH8_MSFS2020
+  if (button_t(804, 934, 668, 56, "Back to fuel and passengers", "cov:close", B_GHOST, true, 25)) g_cov_ui = false;
+#else
+  if (button_t(804, 934, 320, 56, "Back", "cov:close", B_GHOST, true, 25)) g_cov_ui = false;
+  if (button_t(1152, 934, 320, 56, "Get out and walk around", "cov:walk", B_NORMAL, true, 24)) if (const char *why = walk::get_out()) toast(T_WARN, "Walk around: %s", why);
+#endif
+}
 static const char *power_line(bool *warn) {
   static char b[96];
   const Elec &e = S.el;
@@ -56,7 +83,7 @@ static const char *power_line(bool *warn) {
 }
 void draw_ground() {
   const Pal &p = P();
-  if (draw_ac_map() == 1) g_push_ui = !g_push_ui;
+  if (draw_ac_map() == 1) { g_push_ui = !g_push_ui; g_cov_ui = false; }
 
   card(40, 490, 720, 514, "Doors");
   float y = 542;
@@ -85,13 +112,15 @@ void draw_ground() {
     }
   }
   if (g_push_ui) { draw_pushback(); return; }
+  if (g_cov_ui) { draw_covers(); return; }
 
   card(780, 490, 716, 160, "Equipment");
+  { char cb[24]; const int nc = walk::fitted(); std::snprintf(cb, sizeof cb, nc ? "Covers (%d)" : "Covers", nc); if (button_t(976, 502, 138, 46, cb, "cov:open", nc ? B_ON : B_NORMAL, true, 22)) g_cov_ui = true; }
   if (button_t(1122, 502, 176, 46, "Nose gear lock", "nose:lock", nose_lock_on() ? B_ON : B_NORMAL, stopped_on_ground(), 23)) nose_lock_set(!nose_lock_on());
   if (button_t(1306, 502, 166, 46, TUG.state ? "Tug connected" : "Pushback", "push:open", TUG.state ? B_ON : B_NORMAL, true, 24)) g_push_ui = true;
-  if (toggle(804, 550, 212, "DC GPU", gpu_on(0))) gpu_set(0, !gpu_on(0));
-  if (toggle(1040, 550, 212, "AC GPU", gpu_on(1))) gpu_set(1, !gpu_on(1));
-  if (toggle(1276, 550, 196, "Chocks", chocks_on())) chocks_set(!chocks_on());
+  if (toggle(804, 550, 218, "DC GPU", gpu_on(0))) gpu_set(0, !gpu_on(0));
+  if (toggle(1036, 550, 218, "AC GPU", gpu_on(1))) gpu_set(1, !gpu_on(1));
+  if (toggle(1268, 550, 204, "Chocks", chocks_on())) chocks_set(!chocks_on());
   if (lget("DH8D_GND_CHOCK_HOLD") > 0.5) text(804, 636, "Chocks holding the aircraft", 22, p.warn, L, true);
   else if (nose_lock_on()) text(804, 636, "Nose gear ground lock engaged: the nose gear cannot retract", 22, p.warn, L, true);
   else if (CSK.heat > 0) { char hb[64]; std::snprintf(hb, sizeof hb, "Ground heater on: %.0f s left", std::ceil(CSK.heat)); text(804, 636, hb, 22, p.warn); }
@@ -100,6 +129,7 @@ void draw_ground() {
     if (button_t(1330, 606, 142, 38, "Preheat", "cold:heat", B_ACCENT, stopped_on_ground(), 21)) { cold_heat(true); toast(T_INFO, "Ground heater connected: 3 minutes"); }
   }
   else if (fueling_panel() || RFL.door) text(804, 636, "Refuel panel open: FUELING ON", 22, p.warn);
+  else if (walk::fitted()) text(804, 636, "Covers fitted: remove them before the start", 22, p.warn);
   else { bool w; const char *s = power_line(&w); text(804, 636, s, 22, w ? p.warn : p.sub, L, w); }
 
   const bool gnd = stopped_on_ground();

@@ -4,9 +4,9 @@ namespace dh8 {
 namespace clicks {
 
 struct TcasState {
-  double sqwk_1000, sqwk_0100, sqwk_0010, sqwk_0001;   // from sim/custom/tcas2000/code at load
+  double sqwk_1000, sqwk_0100, sqwk_0010, sqwk_0001;   // from sim/custom/tcasu/code at load
   double unit_sel, unit_sel_timeout;
-  double bus27;
+  double bus27;   // set by the TCAS update (sys/xt/dh8_tcas.cpp), read by tcasu/lpush
 };
 TcasState &tcas_state();
 
@@ -26,7 +26,7 @@ GndState &gnd_state();
 struct VbeState { double vbe_press_timer; };
 VbeState &vbe_state();
 
-struct KavState {
+struct AselState {
   bool vs_select;
   double vs_select_timer, test_timer, da_timer, push_wait;
   bool captured, outside_1000, deviation;
@@ -35,7 +35,7 @@ struct KavState {
   double std_saved;
   bool was_powered;
 };
-KavState &kav_state();
+AselState &asel_state();
 
 struct AbsuCmdState { bool TOGA_mode, TOGA_button, AP_button; };
 AbsuCmdState &absu_cmd_state();

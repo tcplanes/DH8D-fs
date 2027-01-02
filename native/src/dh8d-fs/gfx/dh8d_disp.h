@@ -108,8 +108,10 @@ const char *nav_src_name(int s, Col &c);   // PFD (NS)
 bool ils_freq(double hz);                    // localizer channel (dh8d_misc.cpp)
 double vmo_kias(double alt);                 // VMO at a pressure altitude (dh8d_pfd.cpp)
 bool nav_src_ils(const NavSrc &n);
-const char *nd_src_name(int s, Col &c);    // ND (NDS: on-side FMS, or the on-side VOR/ILS with the FORMAT ILS latch)   // "VOR1" / "ILS2" / "FMS1" ..., colour
+const char *nd_src_name(int s, Col &c);    // ND (NDS: on-side FMS, or the on-side VOR/ILS with the FORMAT ILS latch)   // "VOR1" / "ILS2" / "FMS1" ..., colour of the designator
 int nav_src_col(const NavSrc &n);
+Col nav_col(const NavSrc &n);
+int nav_lbl_col(int unit, int s, const NavSrc &n);
 void navsrc_probe(int unit, int s, int src, double crs, double dev, bool cdi);
 bool nav_no_data(const NavSrc &n);
 int vbug(int i);

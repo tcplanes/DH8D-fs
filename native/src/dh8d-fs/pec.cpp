@@ -32,6 +32,7 @@ static int lv_f_osg[2] = {-1, -1}, lv_edm = -1;
 static bool osg_pec[2] = {false, false};   // PEC caution after a failed test, until that engine is shut down
 // L:DH8D_ED_MSG OSG bits: bit 28 = test in progress, bits 29-30 = result (1 = passed, 2 = abort, 3 = failed); bit 31 stays free
 static const unsigned ED_OSG_TEST = 1u << 28, ED_OSG_RES = 3u << 29;
+static bool np_up[2];
 static const double AF_PL_ARM = 0.56;      // power lever angle of about 60 deg (FLT IDLE 35 deg = 0.20, detent 80 deg = 0.84)
 static double trim[2], k_prop[2] = {-1, -1}, prev_alt[2], prev_rdc, rdc_arm_t = -1, alt_run_t[2], af_test_t;
 static bool alt_drift[2], prev_af_sel;
@@ -64,6 +65,7 @@ static double np_of_cl(double cl) {
 }
 
 static const double RDC_DELAY = 1.0, RDC_WINDOW = 8.0;   // s (reduced Np landing)
+static const double RDC_PL_SEL = 0.52, RDC_PL_OFF = 0.627;   // power levers: half way from FLT IDLE to the detent, and 65 deg
 static void update() {
   const double t = dt();
   Eng &en = S.en;
@@ -72,16 +74,18 @@ static void update() {
   {
     const double v = lvg(lv_rdcnp);
     const bool press = v >= 0.5 && prev_rdc < 0.5; prev_rdc = v;
-    const bool pl_low = PW.pl[0] < 0.5 && PW.pl[1] < 0.5;
+    const bool pl_sel = PW.pl[0] < RDC_PL_SEL && PW.pl[1] < RDC_PL_SEL, pl_low = PW.pl[0] < RDC_PL_OFF && PW.pl[1] < RDC_PL_OFF;
+    const bool cl_min = en.cl[0] > 1.5 && en.cl[0] < 2.5 && en.cl[1] > 1.5 && en.cl[1] < 2.5, key = press && dc && !cb_off(CB_ECIU_A, CB_ECIU_B);
     // REDUCED NP LANDING comes on about 1 s after the press; from then on there are 8 s to bring both condition levers to MAX / 1020. Then the mode is active
     // (850 rpm held); otherwise the message goes off again and nothing has happened.
-    if (press && dc && !cb_off(CB_ECIU_A, CB_ECIU_B) && pl_low && en.cl[0] < 3.5 && en.cl[1] < 3.5 && !S.on_ground) { rdc_arm_t = RDC_WINDOW + RDC_DELAY; PW.rdc_np_armed = true; }
+    if (key && (PW.rdc_np_ldg || PW.rdc_np_armed)) PW.rdc_np_ldg = PW.rdc_np_armed = false;
+    else if (key && pl_sel && cl_min && !S.on_ground) { rdc_arm_t = RDC_WINDOW + RDC_DELAY; PW.rdc_np_armed = true; }
     if (PW.rdc_np_armed) {
       rdc_arm_t -= t;
       if (rdc_arm_t <= 0 || !pl_low || !dc || S.on_ground) PW.rdc_np_armed = false;
       else if (rdc_arm_t <= RDC_WINDOW && en.cl[0] > 3.5 && en.cl[1] > 3.5) { PW.rdc_np_ldg = true; PW.rdc_np_armed = false; }
     }
-    // either power lever past half travel: 1020 at once. The touchdown does not end the mode, both power levers below FLT IDLE on the ground do, and so do
+    // either power lever at 65 deg or more: 1020 at once. The touchdown does not end the mode, both power levers below FLT IDLE on the ground do, and so do
     // both condition levers back at 850 or below (one alone, or both at 900, keeps it).
     if (PW.rdc_np_ldg && en.cl[0] < 2.5 && en.cl[1] < 2.5) PW.rdc_np_ldg = false;
     if (PW.rdc_np_ldg && (!pl_low || (S.on_ground && PW.zone[0] < Z_FLIGHT && PW.zone[1] < Z_FLIGHT) || !dc)) PW.rdc_np_ldg = false;
@@ -135,11 +139,16 @@ static void update() {
     // levers inside it cancels the trigger.
     const bool pl_hi = PW.pl[0] >= AF_PL_ARM && PW.pl[1] >= AF_PL_ARM;
     if (!PW.af_arm && !trig_any && pl_hi && en.trq[0] > 50 && en.trq[1] > 50 && !PW.pec_fault[0] && !PW.pec_fault[1]) PW.af_arm = true;
+    for (int i = 0; i < 2; i++) np_up[i] = PW.af_arm && (np_up[i] || en.np[i] > NP_LOW);
+    if (PW.af_arm && en.trq[0] < 25 && en.trq[1] < 25) {
+      PW.af_arm = false; PW.af_low_t[0] = PW.af_low_t[1] = 0;
+      dh8::log("dh8d: both torques low (%.0f / %.0f %%): autofeather disarmed", en.trq[0], en.trq[1]);
+    }
     if (PW.af_arm && !trig_any) {
       for (int i = 0; i < 2; i++) {
-        const bool low = en.trq[i] < 25 && PW.pl[i] >= AF_PL_ARM && !PW.pec_fault[i] && PW.af_low_t[1 - i] <= 0;
+        const bool low = (en.trq[i] < 25 || (np_up[i] && en.np[i] < NP_LOW)) && PW.pl[i] >= AF_PL_ARM && !PW.pec_fault[i] && PW.af_low_t[1 - i] <= 0;
         if (low) {
-          if (PW.af_low_t[i] <= 0) dh8::log("dh8d: engine %d torque low (%.0f %%): autofeather in 3 s", i + 1, en.trq[i]);
+          if (PW.af_low_t[i] <= 0) dh8::log("dh8d: engine %d torque or propeller speed low (%.0f %%, %.0f rpm): autofeather in 3 s", i + 1, en.trq[i], en.np[i]);
           PW.af_low_t[i] += t;
         } else PW.af_low_t[i] = 0;   // recovered or levers closed
         if (PW.af_low_t[i] >= 3.0) {
@@ -164,7 +173,7 @@ static void update() {
     for (int i = 0; i < 2; i++) {
       const int j = 1 - i;
       up_low[i] = up_arm && (en.trq[i] < 25 || en.np[i] < NP_LOW) ? up_low[i] + t : 0;   // both torque sensor signals
-      if (up_low[i] > 0.2 && !PW.uptrim[0] && !PW.uptrim[1] && !PW.mtop && PW.zone[j] >= Z_RATING && (PW.rating[j] == R_NTOP || PW.rating[j] == R_RTOP)) {
+      if (up_low[i] > 0.2 && en.trq[j] >= 25 && !PW.uptrim[0] && !PW.uptrim[1] && !PW.mtop && PW.zone[j] >= Z_RATING && (PW.rating[j] == R_NTOP || PW.rating[j] == R_RTOP)) {
         PW.uptrim[j] = true;
         dh8::log("dh8d: uptrim engine %d (engine %d: TRQ %.0f %%, Np %.0f)", j + 1, i + 1, en.trq[i], en.np[i]);
       }
@@ -396,7 +405,7 @@ static void update() {
 DH8D_KEEP(pec) {
   KEEP(np_lat_cl);
   KEEP(PW.np_tgt, PW.pec_fault, PW.rdc_np_ldg, PW.rdc_np_armed, PW.rdc_np_msg, PW.af_select, PW.af_arm, PW.af_trig, PW.alt_fthr, PW.feather_cmd, PW.np_lat, PW.prop_ovspd, PW.unsched, PW.aupc);
-  KEEP(osg_pec, trim, prev_alt, prev_rdc, rdc_arm_t, alt_run_t, alt_drift, prev_af_sel, up_low, us_t, us_gov, us_pl, us_hold, up_arm, cl_prev_p);
+  KEEP(osg_pec, trim, prev_alt, prev_rdc, rdc_arm_t, alt_run_t, alt_drift, prev_af_sel, up_low, us_t, us_gov, us_pl, us_hold, up_arm, cl_prev_p, np_up);
 }
 // ---- end of state slots
 

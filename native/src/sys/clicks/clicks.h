@@ -12,13 +12,17 @@ double arr_get(const char *name, int i);
 C cmd_id(const char *name);
 
 // ---- command handlers -------------------------------------------------------------------------------------------
+// command handler semantics: phase 0 begin, 1 continue (every frame while held),
+// 2 end; duration = s since begin (`duration`).
 typedef void (*Handler)(Phase ph, double duration, void *ud);
 // Custom command: registered with on_command when the id exists, else by name with on_command_name.
 void cmd(const char *name, Handler fn, void *ud = nullptr);
 // sim/... command the cockpit sends: handler registered with on_sim_command. A handler that does not consume
 // the command (returns 1) forwards it itself with run_sim_command.
 void simcmd(const char *xp_cmd, Handler fn, void *ud = nullptr);
+// run a sim command once
 void sim_once(const char *xp_cmd);
+// handler returned 1 (pass-through): the sim command runs too -> core run_sim_default (also recorded in
 // pass_log for the tests).
 void sim_pass(const char *xp_cmd, Phase ph);
 int pass_log(const char *const **names, const Phase **phases);   // test: pass-throughs so far

@@ -137,7 +137,7 @@ void page_elec() {
     else if (SX.main_open[i]) say(3, "%s MAIN DC bus has lost its feed without a short: DC GEN %d carries no load. DC GEN %d OFF.", i ? "R" : "L", i + 1, i + 1);
     if (SX.ac_bus_caut[i]) say(2, "%s AC BUS: bus fault, the bus has a source but no voltage.", i ? "R" : "L");
   }
-  for (int k = 0; k < 3; k++) if (SX.batt_hot[k]) say(3, "%s battery above 65 C: switch that battery OFF and land at the nearest suitable airport.", k == 0 ? "MAIN" : k == 1 ? "AUX" : "STBY");
+  for (int k = 0; k < 3; k++) if (SX.batt_hot[k]) say(3, "%s battery above 71 C: switch that battery OFF and land at the nearest suitable airport.", k == 0 ? "MAIN" : k == 1 ? "AUX" : "STBY");
   if (SX.ext_dc_low) say(2, "DC ground power below 27.5 V: batteries should be switched off to protect them.");
   if (SX.ext_dc_trip) say(3, "DC ground power above 31.5 V tripped off line.");
   if (e.shed_dc) say(2, "EPCU load shedding: on batteries or a single DC source the SEC buses are shed.");

@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <cstring>
 
-namespace dh8 { namespace avx { namespace fms { int vnav_alert_flags(int fms); } } }
 namespace dh8d {
 // remembered between frames and stored with a state (end of the file)
 static double alt_still_t = 0; static int alt_phase = 0;
@@ -166,21 +165,7 @@ static void baro(int s) {
   lvs(lv_out[s], tgt); lvs(lv_stdo[s], S.ap.baro_std[s] ? 1 : 0);
 }
 
-// ---- ESCP system page keys --------------------------------------------------------------------------------------------------
-// Each MFD keeps its own page (S.di.mfd_sys[s]: 0 ELEC, 1 ENG, 2 FUEL, 3 DOORS):
-//  - an MFD selected to SYS from any other format shows ELEC;
-//  - ELEC / ENG / FUEL / DOORS key: every MFD in SYS at that moment shows that page (both, when both are in SYS);
-//  - ALL key: every MFD in SYS steps to its next page (ELEC > ENG > DOORS > FUEL > ELEC), one step per push; it still works
-//    when the panel has lost its power, the four page keys do not;
-//  - an MFD not in SYS is not touched by the keys;
-//  - with no MFD in SYS (other formats or unpowered) a page key shows its page on the ED while it is held, ALL the next page of
-//    the ED with every push. A key write without a press stamp (binding) shows it for 3 s.
-//    S.di.ed_sys = page on the ED + 1 (0 none), test output L:DH8D_ED_SYSPG (-1 none, 0..3 page).
-// The five keys are one shared row: a click writes the key index into L:DH8D_MFD1_SYS and L:DH8D_MFD2_SYS and its press stamp
-// L:DH8D_P_MFD_SYS_B<k> (press time, negated on release). A push = a new stamp (so the same key twice, ALL again, or a click inside
-// one module frame all count), else a write of L:DH8D_MFDn_SYS (bindings / tests).
-// Test outputs: L:DH8D_MFD1_SYSPG / L:DH8D_MFD2_SYSPG = the page of each MFD (0..3), L:DH8D_ESCP_SYSKEY = last key (0..4).
-static int all_next(int p) { static const int N[4] = {1, 3, 0, 2}; return p < 0 ? 0 : N[p & 3]; }
+static int all_next(int p) { return p < 0 ? 0 : (p + 1) & 3; }
 static void escp_sys(Disp &d) {
   static int lv_b[5] = {-1, -1, -1, -1, -1}, lv_pg[2] = {-1, -1}, lv_key = -1, pg[2] = {0, 0};
   static double stamp[5] = {0, 0, 0, 0, 0}; static bool was[2] = {false, false};
@@ -207,7 +192,7 @@ static void escp_sys(Disp &d) {
   { static int lv_ed = -1, ek = -1, all_pg = -1; static double pulse = 0;
     if (lv_ed < 0) lv_ed = lv("DH8D_ED_SYSPG");
     const bool any_sys = (d.mfd_fmt[0] == 3 && d.mfd_pwr[0]) || (d.mfd_fmt[1] == 3 && d.mfd_pwr[1]);
-    if (key == 4 && !any_sys) all_pg = all_next(all_pg);
+    if (key >= 0 && !any_sys) all_pg = key < 4 ? key : all_next(all_pg);
     if (key >= 0 && by_write) { pulse = 3; ek = key; }
     else pulse = std::fmax(0, pulse - dt());
     const int k = held >= 0 ? held : pulse > 0 ? ek : -1;
@@ -238,10 +223,10 @@ static void efis(int s, double dt) {
     if (stamp[s] < 0) stamp[s] = ps;   // first frame: an old stamp (L:vars outlive a module restart) is no click
     if (on(fmt)) {
       held[s] += dt; stamp[s] = ps;
-      if (held[s] >= 1.0 && !done[s]) { d.nd_ils[s] = !d.nd_ils[s]; if (d.nd_ils[s]) d.arc[s] = true; done[s] = true; }
+      if (held[s] >= 1.0 && !done[s]) { d.arc[s] = false; done[s] = true; }
     } else {
       const bool missed = held[s] == 0 && ps > 0 && ps != stamp[s] && !cb_off(s ? CB_EFCP2 : CB_EFCP1);
-      if ((held[s] > 0 && !done[s]) || missed) d.arc[s] = !d.arc[s];
+      if ((held[s] > 0 && !done[s]) || missed) { d.arc[s] = true; d.nd_ils[s] = !d.nd_ils[s]; }
       stamp[s] = ps; held[s] = 0; done[s] = false;
     }
     lvs(lv_ils[s], d.nd_ils[s] ? 1 : 0); }
@@ -745,6 +730,15 @@ static void vertical_modes(const NavSrc &ns, double t) {
   }
   if ((vert_arm & VA_GS) && lat != L_LOC && lat_arm != L_LOC) vert_arm &= ~VA_GS;
   const bool vnav_ok = ns.rx >= 2 && lat == L_LNAV && FMSV.vnav_valid;
+  { static int seen[2] = {-1, -1};
+    for (int i = 0; i < 2; i++) {
+      const int n = FMSVN[i].vnav_off;
+      if (seen[i] >= 0 && n != seen[i] && ns.rx == i + 2 && (vert == V_VNAV || (vert_arm & VA_VNAV))) {
+        dh8::log("dh8d afcs: VNAV off (FMS %d)", i + 1);
+        vert_arm &= ~VA_VNAV; if (vert == V_VNAV) vert_basic();
+      }
+      seen[i] = n;
+    } }
   if ((vert_arm & VA_VNAV) && vnav_ok && FMSV.vs_req <= 200 && vert != V_ALT_CAP && vert != V_GS && vert != V_GA) {
     const double v = FMSV.vdev_ft, below = std::fabs(std::fmin(FMSV.vs_req, 0.0)) * 3.0 / 60 + 40;
     const double close_dn = std::fmax(0.0, FMSV.vs_req - S.vs), above = close_dn > 300 ? std::fmin(250.0, close_dn * 3.0 / 60 + 40) : 250;
@@ -1198,15 +1192,12 @@ static void update() {
     }
     f.lat_new = fma_new[0]; f.vert_new = fma_new[1];
   }
-  // test probes: L:DH8D_FMA_VNAV (1 VNAV PATH, 2 VNAV ALT*, 3 VNAV ALT engaged; + 10 VNAV armed), L:DH8D_FMS_TOD (nm to the top of descent of the coupled FMS, -1 none),
-  // L:DH8D_FMS_VALRT (vertical alert of the coupled FMS)
+  // test probes: L:DH8D_FMA_VNAV (1 VNAV PATH, 2 VNAV ALT*, 3 VNAV ALT engaged; + 10 VNAV armed), L:DH8D_FMS_TOD (nm to the top of descent of the coupled FMS, -1 none)
   {
-    static int l_vt = -1, l_tod, l_valrt;
-    if (l_vt < 0) { l_vt = lv("DH8D_FMA_VNAV"); l_tod = lv("DH8D_FMS_TOD"); l_valrt = lv("DH8D_FMS_VALRT"); }
+    static int l_vt = -1, l_tod;
+    if (l_vt < 0) { l_vt = lv("DH8D_FMA_VNAV"); l_tod = lv("DH8D_FMS_TOD"); }
     lvs(l_vt, (!std::strcmp(f.vert_txt, "VNAV PATH") ? 1 : !std::strcmp(f.vert_txt, "VNAV ALT*") ? 2 : !std::strcmp(f.vert_txt, "VNAV ALT") ? 3 : 0) + (std::strstr(f.vert_arm_txt, "VNAV") ? 10 : 0));
-    const int cf = ns.rx >= 2 ? ns.rx - 1 : (a.cpl_right ? 2 : 1);
     lvs(l_tod, FMSV.on && FMSV.tod_nm > 0 ? std::round(FMSV.tod_nm * 10) / 10 : -1);
-    lvs(l_valrt, dh8::avx::fms::vnav_alert_flags(cf) & 1);
   }
 
   a.ap = ap; a.fd = f.fd; a.fd_pitch = fd_p; a.fd_bank = fd_b; a.bank_half = false;
