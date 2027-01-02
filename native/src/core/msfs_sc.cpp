@@ -359,7 +359,11 @@ bool http_get(const char *url, const char *post, avx::HttpDone done, void *ud) {
   memset(&prm, 0, sizeof prm);
   FsNetworkRequestId rq;
   if (post) {
+    static char ctype[] = "Content-Type: application/x-www-form-urlencoded";
+    static char *hdrs[] = {ctype};
     prm.postField = (char *)post;   // form-urlencoded body
+    prm.headerOptions = hdrs;
+    prm.headerOptionsSize = 1;
     rq = fsNetworkHttpRequestPost(url, &prm, http_cb, c);
   } else rq = fsNetworkHttpRequestGet(url, &prm, http_cb, c);
   c->id = (long long)rq;

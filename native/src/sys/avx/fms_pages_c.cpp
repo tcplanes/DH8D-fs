@@ -361,6 +361,12 @@ static void dlsetup_build(View &v, int) {
   LB(v, 6, 1, sb_efb ? "SIMBRIEF ID (EFB)" : "SIMBRIEF ID"); FLD(v, 7, 1, sb[0] ? sb : "-----", sb_efb ? C_C : C_G, "sbid", 12);
   LBR(v, 4, "NETWORK"); TR(v, 5, "HOPPIE", C_G);
   int c; LB(v, 8, 1, "STATUS"); T(v, 9, 1, dl_state_txt(&c), C_C);
+  LBR(v, 6, "ATC RTE");
+#ifdef DH8_MSFS2020
+  TR(v, 7, "CPDLC", C_G);
+#else
+  TR(v, 7, SETTINGS.atc_rte ? "SIM" : "CPDLC", C_G);
+#endif
   if (cur_is("logon") || cur_is("sbid")) PL(v, 11, "PASTE", C_C);
   PR(v, 3, DL.enabled ? "DISABLE" : "ENABLE", DL.enabled ? C_G : C_Y); PR(v, 11, "RETURN");
 }
@@ -370,6 +376,14 @@ static void dlsetup_lsk(char s, int r, int) {
   else if (s == 'L' && r == 1) set_cursor("logon");
   else if (s == 'L' && r == 2) set_cursor("cs");
   else if (s == 'R' && r == 1) { DL.enabled = !DL.enabled; SETTINGS.dl_enabled = DL.enabled; save_request(); dlog(1, "datalink %s", DL.enabled ? "enabled" : "disabled"); }
+  else if (s == 'R' && r == 3) {
+#ifdef DH8_MSFS2020
+    flash("SIM RTE NOT ON MSFS 2020");
+#else
+    SETTINGS.atc_rte = SETTINGS.atc_rte ? 0 : 1; save_request();
+    dlog(1, "ATC RTE source %s", SETTINGS.atc_rte ? "sim" : "cpdlc");
+#endif
+  }
   else if (s == 'R' && r == 5) goto_page("DL");
 }
 static int dlsetup_fields(const char *id, int op, const char *b, const char **err) {
@@ -443,7 +457,31 @@ static int sb_route_lines(char out[][25], int max) {
   return n;
 }
 static char SBL[100][25];
-static int sbfpl_n() { int l = sb_route_lines(SBL, 100); int x = (l - 5 + 8) / 9; if (l - 5 <= 0) x = 0; return 1 + x; }
+static int plan_route_lines(char out[][25], int max) {
+  if (!dispatch_ready()) return 0;
+  const PlanRoute &r = dispatch_route();
+  static char words[90][16]; int nw = 0;
+  auto add = [&](const char *w) { if (w && w[0] && nw < 90) std::snprintf(words[nw++], 16, "%.15s", w); };
+  add(r.sid);
+  for (int i = 0; i < r.n && i < 80; i++) {
+    if (r.legs[i].via[0] && std::strcmp(r.legs[i].via, "DCT") != 0) add(r.legs[i].via);
+    add(r.legs[i].ident[0] ? r.legs[i].ident : r.legs[i].name);
+  }
+  add(r.star);
+  int n = 0; char line[64] = "";
+  for (int i = 0; i < nw; i++) {
+    const char *w = words[i];
+    if (line[0] && slen(line) + 1 + slen(w) > 24) { if (n < max) std::snprintf(out[n++], 25, "%s", line); std::snprintf(line, sizeof line, "%s", w); }
+    else if (!line[0]) std::snprintf(line, sizeof line, "%s", w);
+    else { int l = slen(line); std::snprintf(line + l, sizeof line - l, " %s", w); }
+  }
+  if (line[0] && n < max) std::snprintf(out[n++], 25, "%s", line);
+  return n;
+}
+static int sbfpl_n() {
+  int l = dispatch_sim() ? plan_route_lines(SBL, 100) : sb_route_lines(SBL, 100);
+  int x = (l - 5 + 8) / 9; if (l - 5 <= 0) x = 0; return 1 + x;
+}
 static void sbfpl_open() { CTX.sb_load_armed = false; }
 static const char *sbfpl_hint() {
   if (SB.err == "NO REPLY") return "CHECK NETWORK, RETRY";
@@ -455,6 +493,28 @@ static const char *sbfpl_hint() {
 }
 static void sbfpl_build(View &v, int sub) {
   v.title = "FPL UPLINK";
+  if (dispatch_sim()) {
+    const char *st = dispatch_status();
+    const bool ready = dispatch_ready();
+    int sc = ready ? C_G : (!std::strcmp(st, "READY") ? C_W : C_A);
+    int nl = plan_route_lines(SBL, 100);
+    if (sub == 1) {
+      LBR(v, 2, "STATUS"); TR(v, 3, sub_s(st, 1, 15), sc);
+      PL(v, 3, "REQUEST");
+      if (!ready && dispatch_detail()[0]) T(v, 5, 1, sub_s(dispatch_detail(), 1, 24), C_A, true);
+      if (ready) {
+        const PlanRoute &r = dispatch_route();
+        LB(v, 4, 1, "ORIG/DEST"); T(v, 5, 1, F("%s/%s", r.orig, r.dest), C_G);
+      }
+      for (int i = 1; i <= 5; i++) if (i <= nl) T(v, 5 + i, 1, SBL[i - 1], C_W);
+    } else {
+      int k0 = 5 + (sub - 2) * 9;
+      for (int i = 1; i <= 9; i++) if (k0 + i <= nl) T(v, 1 + i, 1, SBL[k0 + i - 1], C_W);
+    }
+    if (ready) { if (CTX.sb_load_armed) V_put(v, 11, 1, F("%cLOAD ", ARR_L), C_W, false, true); else PL(v, 11, "LOAD", C_C); }
+    PR(v, 11, "RETURN");
+    return;
+  }
   const char *st; int sc;
   if (SB.busy) { st = "REQUESTING..."; sc = C_C; }
   else if (!SB.err.empty()) { st = SB.err.c(); sc = C_A; }
@@ -493,6 +553,15 @@ static void sbfpl_build(View &v, int sub) {
   PR(v, 11, "RETURN");
 }
 static void sbfpl_lsk(char s, int r, int sub) {
+  if (dispatch_sim()) {
+    if (s == 'L' && r == 1 && sub == 1) { CTX.sb_load_armed = false; dispatch_request(); }
+    else if (s == 'L' && r == 5 && dispatch_ready()) {
+      if (!CTX.sb_load_armed) { CTX.sb_load_armed = true; return; }
+      CTX.sb_load_armed = false;
+      dispatch_load_begin();
+    } else if (s == 'R' && r == 5) { CTX.sb_load_armed = false; goto_page("DL"); }
+    return;
+  }
   if (s == 'L' && r == 1 && sub == 1) { CTX.sb_load_armed = false; sb_fetch(); }
   else if (s == 'L' && r == 5 && SB.has_ofp) {
     if (!CTX.sb_load_armed) { CTX.sb_load_armed = true; return; }

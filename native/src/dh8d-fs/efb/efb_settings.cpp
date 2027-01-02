@@ -435,14 +435,16 @@ static float save_row(float x, float y, float w) {
   if (tbtn(x + w - bw, y, bw, 44, "Save", "Save", true, false)) { save_settings(); toast(T_OK, "Settings saved."); }
   return y + fmaxf(44, LL.n * 19.f) + 24;
 }
-static void field_t(float x, float y, float w, const char *label, char *buf, int cap, const char *placeholder, bool dis, const char *why) {
+static void field_t(float x, float y, float w, const char *label, char *buf, int cap, const char *placeholder, bool dis, const char *why, bool mask = false) {
   const SP &c = sp();
   rrect(x, y, w, 44, 4, dis ? c.btn_off : c.field);
   rframe(x, y, w, 44, 4, c.field_line, 1);
   if (!buf[0]) T(x + 12, y + 22, fit(placeholder, 20, false, w - 24), 20, false, L, c.text3);
+  else if (mask) T(x + 12, y + 22, "********", 22, false, L, dis ? c.text3 : c.text);
   else T(x + 12, y + 22, fit(buf, 22, false, w - 30), 22, false, L, dis ? c.text3 : c.text);
   if (dis) { na_hit(x, y, w, 44, label, why); return; }
   char t[96]; std::snprintf(t, sizeof t, "field:%s", label);
+  if (mask) { na_hit(x, y, w, 44, label, "Show the value before editing."); return; }
   if (hit(x, y, w, 44, t)) keyboard_open(buf, cap, label);
 }
 static void set_save() { save_settings(); }
@@ -574,13 +576,43 @@ static float st_accounts(float x, float y, float w) {
   T(x, y + 20, "Accounts", 30, false, L, c.text);
   y += 70;
   T(x, y + 14, "User name / Pilot ID", 19, false, L, c.text2);
-  field_t(x, y + 36, fminf(w, 460), "User name / Pilot ID", SET.sb_id, sizeof SET.sb_id, "SimBrief user name or number", false, nullptr);
+  const float fw = fminf(fmaxf(180, w - 124), 460);
+  const bool sb_mask = SET.sb_hide && SET.sb_id[0];
+  field_t(x, y + 36, fw, "User name / Pilot ID", SET.sb_id, sizeof SET.sb_id, "SimBrief user name or number", false, nullptr, sb_mask);
+  if (SET.sb_id[0] && tbtn(x + fw + 12, y + 36, 100, 44, sb_mask ? "Show" : "Hide", "sb:hide", false, false)) {
+    SET.sb_hide = sb_mask ? 0 : 1;
+    set_save();
+  }
   y += 110 + hint(x, y + 90, w, "Used to download your latest SimBrief OFP (SimBrief app, and the FMS DATALINK when its own ID is empty). "
-                                "The Pilot ID is in your SimBrief account settings.");
+                                "The Pilot ID is in your SimBrief account settings. Hide keeps it off the tablet for video.");
   const int ls = dh8::avx::fms::dl_link_state();
   T(x, y + 14, "Hoppie logon code", 19, false, L, c.text2);
   T(x, y + 48, ls == 1 ? "Not set" : ls == 0 ? "Data link off" : ls == 5 ? "Set, no answer from the network" : "Set", 22, true, L, ls >= 2 && ls <= 4 ? c.green : ls == 0 ? c.text : c.amber);
-  return y + 90 + hint(x, y + 74, w, "Enter or paste it in the simulator's toolbar at the top of the screen: DH8D-fs > Data link. You can also type it on the FMS DATALINK page.");
+  y += 90 + hint(x, y + 74, w, "Enter or paste it in the simulator's toolbar at the top of the screen: DH8D-fs > Data link. You can also type it on the FMS DATALINK page.");
+  y = group(x, y, "Sources");
+#ifdef DH8_MSFS2020
+  static const Opt O_PLAN[2] = {{0, "Sim", true}, {1, "SimBrief", false}};
+  y = row_list(x, y, w, "Flight Planner", "Where the Route app takes the flight plan from.",
+               "Sim reads the simulator flight planner on MSFS 2024 and is not available on MSFS 2020. SimBrief stays available.",
+               O_PLAN, 2, 1, +[](int v) { SET.fp_src = v ? 1 : 0; set_save(); });
+#else
+  static const Opt O_PLAN[2] = {{0, "Sim", false}, {1, "SimBrief", false}};
+  y = row_list(x, y, w, "Flight Planner", "Where the Route app takes the flight plan from.",
+               "Sim imports the simulator flight planner. SimBrief fetches the latest OFP, weights, and fuel.",
+               O_PLAN, 2, SET.fp_src, +[](int v) { SET.fp_src = v ? 1 : 0; set_save(); });
+#endif
+#ifdef DH8_MSFS2020
+  static const Opt O_CHARTS[1] = {{0, "LIDO", true}};
+  y = row_list(x, y, w, "Charts source", "Which chart provider the Charts app uses.",
+               "LIDO is the simulator Charts API on MSFS 2024 and is not available on MSFS 2020.",
+               O_CHARTS, 1, 0, +[](int) {});
+#else
+  static const Opt O_CHARTS[1] = {{0, "LIDO", false}};
+  y = row_list(x, y, w, "Charts source", "Which chart provider the Charts app uses.",
+               "LIDO uses the simulator Charts API.",
+               O_CHARTS, 1, 0, +[](int) {});
+#endif
+  return y + 20;
 }
 static float st_about(float x, float y, float w) {
   const SP &c = sp();

@@ -18,7 +18,7 @@
 
   // ---- commands
   var C = { PAX: 1, CARGO: 2, FUEL: 3, PRESET: 4, LOAD: 5, BOARD: 6, DEBOARD: 7, REFUEL: 8, STATE: 10, STATE_X: 11, DOOR: 12, GPU: 13, CHOCKS: 14, TUG: 15, STEER: 16,
-            TEXT: 20, DL: 21, OFP: 22, OFP_LOAD: 23, OFP_PERF: 24, UPLINK: 25, OFP_NOW: 26, OPT: 30, SLOT_LOAD: 31, SLOT_SAVE: 32 };
+            TEXT: 20, DL: 21, OFP: 22, OFP_LOAD: 23, OFP_PERF: 24, UPLINK: 25, OFP_NOW: 26, OPT: 30, SLOT_LOAD: 31, SLOT_SAVE: 32, IMPORT: 33 };
   var queue = [], wait = null;
   function cmd(c, a, b) {
     a = Number(a) || 0; b = Number(b) || 0;
@@ -44,7 +44,7 @@
 
   // ---- status
   var KEYS = ["READY", "PAX", "CARGO", "FUEL", "ZFW", "TOW", "LW", "CG_T", "CG_MIN", "TRIM", "WARN", "L_ZFW", "L_TOW", "L_FUEL", "L_PAX", "L_CG", "BRD", "BRDP", "REFU", "TGT", "JOB", "JOBP", "CAN",
-              "DOORS", "GPU", "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE"];
+              "DOORS", "GPU", "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "RTE"];
   var N_SLOT = 6, N_NAME = 4, SN = [];
   var N_OPT = 27, S = { READY: 0 }, O = [];
   function unpack(v) { var r = ""; v = Math.round(v); for (var k = 0; k < 4; k++) { var d = v % 37; v = Math.floor(v / 37); if (d) r = (d < 11 ? String(d - 1) : String.fromCharCode(54 + d)) + r; } return r; }
@@ -61,7 +61,7 @@
   var FIELD = {}, SLIDER = {}, OPTS = [];
   function row(l, small, r, c) { return '<div class="row ' + (c || "") + '"><div class="l">' + l + (small ? "<small>" + small + "</small>" : "") + '</div><div class="r">' + r + "</div></div>"; }
   function btn(act, t, c, id) { return '<button class="btn ' + (c || "") + '" data-act="' + act + '"' + (id ? ' id="' + id + '"' : "") + ">" + t + "</button>"; }
-  function card(t, body) { return '<div class="card"><h3>' + t + "</h3>" + body + "</div>"; }
+  function card(t, body, id) { return '<div class="card"' + (id ? ' id="' + id + '"' : "") + "><h3>" + t + "</h3>" + body + "</div>"; }
   function slider(id, label, small, max, step, read, fmt, send) {
     SLIDER[id] = { max: max, step: step, read: read, fmt: fmt, send: send, hold: 0, v: 0 };
     return row(label, small, btn("-" + id, "&#8722;", "pm") + '<div class="track" data-sl="' + id + '"><i></i><em></em></div>' + btn("+" + id, "+", "pm") + '<div class="val" id="v_' + id + '"></div>', "fold");
@@ -121,11 +121,16 @@
         row("Data link", "", '<div class="sw" id="d_on" data-tg="dl"><i></i></div>') +
         row("Messages not read", "Read and answer them in the FMS or on the tablet.", '<span class="state" id="d_unread"></span>')) +
       card("Flight", field("f_flt", "Flight number", '<span id="d_flt"></span>', 8, 2, false)) +
-      card("SimBrief", field("f_sb", "Pilot ID or user name", '<span id="d_sb"></span>', 40, 3, false) +
+      card("SimBrief", field("f_sb", "Pilot ID or user name", '<span id="d_sb"></span>', 40, 3, true) +
         row("Flight plan", '<span id="d_ofp"></span>', btn("ofp", "Get flight plan", "go"), "fold") +
         row("Load the aircraft", "Passengers, baggage and fuel of the flight plan, at once.", btn("ofpnow", "Load payload and fuel", "go", "b_ofpn"), "fold") +
         row("Use it", "", btn("ofpload", "Plan only", "", "b_ofpl") + btn("ofpperf", "Performance", "", "b_ofpp")) +
-        row("Send to the FMS", "", btn("upl:1", "FMS 1", "", "b_up1") + btn("upl:2", "FMS 2", "", "b_up2") + btn("upl:0", "Both", "", "b_up0")));
+        row("Send to the FMS", "", btn("upl:1", "FMS 1", "", "b_up1") + btn("upl:2", "FMS 2", "", "b_up2") + btn("upl:0", "Both", "", "b_up0")), "sb_card") +
+      card("Route from Sim",
+        row("Simulator route", '<span id="d_rte"></span>', btn("rteimp", "Import Route", "go")) +
+        row("Send to the FMS", "The planner route has no fuel, weights, winds, or alternate.",
+          '<span id="rte_sync">' + btn("upl:0", "Send the route to the FMS", "", "b_rte0") + "</span>" +
+          '<span id="rte_split">' + btn("upl:1", "Route to FMS 1", "", "b_rte1") + btn("upl:2", "Route to FMS 2", "", "b_rte2") + "</span>"), "rte_card");
 
     var SY = ["Off", "From captain", "From first officer"];
     $("p_opt").innerHTML =
@@ -180,7 +185,16 @@
     each($("steer").children, function (b) { b.classList.toggle("on", tug && Math.abs(+b.getAttribute("data-act").slice(6) - S.TUGD) < 0.05); });
     // data link
     var L = LINKS[Math.round(S.LINK)] || LINKS[0]; state("d_link", L[0], L[1]); cls("d_on", "on", S.LINK > 0.5); state("d_unread", String(Math.round(S.UNREAD)), S.UNREAD > 0 ? "ok" : "");
-    var f = unpack(S.FLT_A) + unpack(S.FLT_B); set("d_flt", f ? "Now: " + f : "Not set. 2 to 8 letters and digits."); set("d_sb", S.SBID ? "Saved." : "Not set.");
+    var f = unpack(S.FLT_A) + unpack(S.FLT_B); set("d_flt", f ? "Now: " + f : "Not set. 2 to 8 letters and digits.");
+    var simPlan = Math.round(S.FPS) === 0;
+    cls("sb_card", "hidden", simPlan);
+    cls("rte_card", "hidden", !simPlan);
+    var rte = S.RTE > 0.5, ro = unpack(S.ORIG), rd = unpack(S.DEST);
+    set("d_rte", rte && ro && rd ? ro + " to " + rd : "Import the route from the flight planner.");
+    cls("rte_sync", "hidden", !(O[10] > 0.5));
+    cls("rte_split", "hidden", O[10] > 0.5);
+    ["b_rte0", "b_rte1", "b_rte2"].forEach(function (b) { cls(b, "dis", !rte); });
+    set("d_sb", S.SBID ? "Saved." : "Not set.");
     var ofp = Math.round(S.OFP), h = Math.floor(S.O_ETE / 3600), m = Math.round((S.O_ETE % 3600) / 60);
     set("d_ofp", ofp === 1 ? "Loading\u2026" : ofp === 2 ? unpack(S.ORIG) + " to " + unpack(S.DEST) + ", " + Math.round(S.O_PAX) + " passengers, block fuel " + wt(S.O_BLK) + (S.O_ETE ? ", " + h + " h " + (m < 10 ? "0" : "") + m : "") : ofp === 3 ? "Could not be loaded. Check the ID and the connection." : "None loaded.");
     ["b_ofpn", "b_ofpl", "b_ofpp", "b_up0", "b_up1", "b_up2"].forEach(function (b) { cls(b, "dis", ofp !== 2); });
@@ -229,6 +243,7 @@
       case "ofpload": cmd(C.OFP_LOAD); toast("Plan only: nothing loaded into the aircraft yet"); break;
       case "ofpperf": cmd(C.OFP_PERF); toast("Performance page filled in"); break;
       case "upl": cmd(C.UPLINK, q[1]); break;
+      case "rteimp": cmd(C.IMPORT); break;
       case "show": var i = $(q[1]), hid = i.type === "password"; i.type = hid ? "text" : "password"; b.textContent = hid ? "Hide" : "Show"; break;
       case "save": save(q[1]); break;
       default:

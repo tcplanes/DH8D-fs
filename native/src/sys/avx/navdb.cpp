@@ -220,6 +220,8 @@ static void line_apt(const char *s, const char *e) {
   if (!isnum(t[2]) || !isnum(t[3]) || !isnum(t[4], true, false)) return;
   Rec r{};
   tcpy(r.id, sizeof r.id, t[0]);
+  tcpy(r.region, sizeof r.region, t[1]);
+  if (r.region[0] == '-' && r.region[1] == '-' && r.region[2] == 0) r.region[0] = 0;
   r.lat = tnum(t[2]); r.lon = tnum(t[3]); r.elev_m = (float)(tnum(t[4]) * 0.3048);
   r.type = T_AIRPORT; r.kind = K_APT; r.name = pstr(r.id, strlen(r.id));
   add(r, false);

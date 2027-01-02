@@ -45,6 +45,33 @@ void dl_info(const char *kind, const char *icao);
 void dl_telex(const char *to, const char *text);
 bool sb_fetch();
 bool sb_load(const char **err);
+enum { PLAN_LEG_FIX, PLAN_LEG_LL, PLAN_LEG_PBD };
+struct PlanLeg {
+  int type = PLAN_LEG_FIX;
+  char ident[12] = "", region[4] = "", via[12] = "", name[40] = "";
+  char ref[12] = "", ref_region[4] = "";
+  double lat = 0, lon = 0, bearing = 0, distance = 0;
+};
+struct PlanRoute {
+  char orig[8] = "", dest[8] = "", dep_rwy[8] = "", dest_rwy[8] = "";
+  char sid[12] = "", sid_trans[12] = "", star[12] = "", star_trans[12] = "";
+  char app_trans[12] = "";
+  int app_type = 0, app_rwy_num = 0;
+  char app_rwy_des = 0, app_suf[2] = "";
+  int dep_pat = 0, arr_pat = 0;
+  double crz_ft = 0;
+  int n = 0;
+  PlanLeg legs[80];
+};
+bool planner_load(const PlanRoute &r, char *note, int note_n, const char **err);
+void atc_rte_request();
+bool dispatch_sim();
+void dispatch_request();
+bool dispatch_ready();
+const PlanRoute &dispatch_route();
+const char *dispatch_status();
+const char *dispatch_detail();
+void dispatch_load_begin();
 void dl_msg_all(const char *text, int lvl);
 
 // airports, alignment points, runways, SIDs / STARs / approaches; merged into the CIFP lookups (cifp_m)

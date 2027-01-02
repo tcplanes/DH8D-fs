@@ -569,6 +569,176 @@ bool sb_load(const char **err) {
   return true;
 }
 
+static void note_add(char *note, int note_n, const char *bit) {
+  if (!note || note_n < 2 || !bit || !bit[0]) return;
+  const int used = (int)std::strlen(note);
+  if (used + 2 >= note_n) return;
+  if (used) std::snprintf(note + used, note_n - used, "; %s", bit);
+  else std::snprintf(note, note_n, "%s", bit);
+}
+
+static char app_letter(int type) {
+  switch (type) {
+    case 1: return 'P';   // GPS
+    case 2: return 'V';   // VOR
+    case 3: return 'N';   // NDB
+    case 4: return 'I';   // ILS
+    case 5: return 'L';   // LOC
+    case 6: return 'U';   // SDF
+    case 7: return 'X';   // LDA
+    case 8: return 'D';   // VOR DME
+    case 9: return 'Q';   // NDB DME
+    case 10: return 'R';  // RNAV
+    case 11: return 'B';  // LOC backcourse
+    default: return 0;
+  }
+}
+
+static bool app_match(const char *name, char letter, const char *rw, char suffix) {
+  if (!name || !name[0] || name[0] != letter) return false;
+  char num[8];
+  if (!(name[1] >= '0' && name[1] <= '9' && name[2] >= '0' && name[2] <= '9')) return suffix && name[1] == suffix && !name[2];
+  num[0] = name[1]; num[1] = name[2]; int k = 2;
+  if ((name[3] >= 'A' && name[3] <= 'Z') || (name[3] >= 'a' && name[3] <= 'z')) num[k++] = (char)(name[3] >= 'a' ? name[3] - 32 : name[3]);
+  num[k] = 0;
+  if (rw && rw[0] && std::strcmp(rw + 2, num) != 0) return false;
+  const char *suf = name + 1 + (int)std::strlen(num);
+  if (suffix) return suf[0] == suffix && !suf[1];
+  return true;
+}
+
+static bool resolve_fix(const PlanLeg &leg, double rlat, double rlon, Wpt *out) {
+  if (leg.type == PLAN_LEG_LL) {
+    *out = Wpt();
+    out->id = leg.name[0] ? leg.name : (leg.ident[0] ? leg.ident : "LL");
+    out->lat = leg.lat; out->lon = leg.lon; out->kind = "LL";
+    return true;
+  }
+  if (leg.type == PLAN_LEG_PBD) {
+    Wpt ref;
+    if (!find_wpt(leg.ref, &rlat, &rlon, leg.ref_region[0] ? leg.ref_region : nullptr, &ref)) return false;
+    gc_dest(ref.lat, ref.lon, leg.bearing, leg.distance, &out->lat, &out->lon);
+    out->id = leg.name[0] ? leg.name : "PBD";
+    out->kind = "PBD";
+    return true;
+  }
+  static Wpt c[32];
+  const char *region = leg.region[0] ? leg.region : nullptr;
+  const int nc = lookup_ident(leg.ident, &rlat, &rlon, region, c, 32);
+  if (nc > 0) { *out = c[0]; return true; }
+  if (leg.lat != 0 || leg.lon != 0) {
+    *out = Wpt();
+    out->id = leg.ident[0] ? leg.ident : "FIX";
+    out->lat = leg.lat; out->lon = leg.lon; out->kind = "FIX";
+    return true;
+  }
+  return false;
+}
+
+bool planner_load(const PlanRoute &r, char *note, int note_n, const char **err) {
+  if (note && note_n > 0) note[0] = 0;
+  if (!r.orig[0] || !r.dest[0]) { *err = "ROUTE HAS NO AIRPORTS"; return false; }
+  if (!navdb::xplm_ready() || !navdb::idx_ready()) { *err = "NAV DATA LOADING"; return false; }
+  Wpt a, b;
+  if (!get_airport(r.orig, &a) || !get_airport(r.dest, &b)) { *err = "AIRPORT NOT IN DATA BASE"; return false; }
+  if ((r.sid[0] || r.star[0] || r.app_type || r.dep_rwy[0] || r.dest_rwy[0]) && (cifp_pending(r.orig) || cifp_pending(r.dest))) {
+    *err = "PROCEDURES LOADING";
+    return false;
+  }
+  bool need_awy = false;
+  const char *prev_id = r.orig;
+  for (int i = 0; i < r.n && i < 80; i++) {
+    const PlanLeg &leg = r.legs[i];
+    if (leg.via[0] && std::strcmp(leg.via, "DCT") != 0) {
+      need_awy = true;
+      navdb::want_airway(leg.via, prev_id, "");
+    }
+    if (leg.ident[0]) prev_id = leg.ident;
+  }
+  if (need_awy && !navdb::awy_ready()) { *err = "AIRWAYS LOADING"; return false; }
+  fpl_clear();
+  lnav_set_leg_item(0, 0, "planner load");
+  set_origin(a);
+  double plat = a.lat, plon = a.lon;
+  int unknown = 0, airway_fail = 0;
+  for (int i = 0; i < r.n && i < 80; i++) {
+    const PlanLeg &leg = r.legs[i];
+    if (leg.ident[0] && (!std::strcmp(leg.ident, r.orig) || !std::strcmp(leg.ident, r.dest))) continue;
+    if (leg.via[0] && std::strcmp(leg.via, "DCT") != 0 && leg.ident[0]) {
+      const char *awy_err = nullptr;
+      if (insert_airway(FPL.n + 1, leg.via, leg.ident, &awy_err) >= 0) {
+        plat = IT(FPL.n).w.lat; plon = IT(FPL.n).w.lon;
+        continue;
+      }
+      if (awy_err && !std::strcmp(awy_err, "AIRWAYS LOADING")) { *err = awy_err; return false; }
+      airway_fail++;
+      char bit[48];
+      std::snprintf(bit, sizeof bit, "airway %s", leg.via);
+      note_add(note, note_n, bit);
+    }
+    Wpt w;
+    if (!resolve_fix(leg, plat, plon, &w)) {
+      unknown++;
+      char bit[40];
+      std::snprintf(bit, sizeof bit, "fix %s", leg.ident[0] ? leg.ident : "unnamed");
+      note_add(note, note_n, bit);
+      continue;
+    }
+    Item it = item_wpt(w);
+    it.via = "DIR";
+    fpl_insert(FPL.n + 1, it);
+    plat = w.lat; plon = w.lon;
+  }
+  set_dest(b);
+  if (r.crz_ft > 0) FPL.crz = r.crz_ft;
+  const char *perr = nullptr;
+  if (r.dep_rwy[0] || r.sid[0]) {
+    if (!load_departure(r.dep_rwy[0] ? r.dep_rwy : nullptr, r.sid[0] ? r.sid : nullptr, r.sid_trans[0] ? r.sid_trans : nullptr, &perr)) {
+      note_add(note, note_n, perr ? perr : "SID");
+    } else if (r.sid[0]) {
+      const char *names[64];
+      const int ns = procs_for(r.orig, navdb::CIFP_SID, r.dep_rwy[0] ? r.dep_rwy : nullptr, names, 64);
+      bool found = false;
+      for (int i = 0; i < ns; i++) if (!std::strcmp(names[i], r.sid)) found = true;
+      if (!found) note_add(note, note_n, "SID not in nav database");
+    }
+  }
+  char app_id[12] = "";
+  if (r.app_type) {
+    const char *rw = r.dest_rwy[0] ? r.dest_rwy : nullptr;
+    const char letter = app_letter(r.app_type);
+    const char *names[80];
+    const int na = procs_for(r.dest, navdb::CIFP_APPCH, rw, names, 80);
+    for (int i = 0; i < na && !app_id[0]; i++) {
+      if (app_match(names[i], letter, rw, r.app_suf[0])) std::snprintf(app_id, sizeof app_id, "%s", names[i]);
+    }
+    if (!app_id[0] && r.app_type == 10) {
+      for (int i = 0; i < na && !app_id[0]; i++) {
+        if (app_match(names[i], 'H', rw, r.app_suf[0])) std::snprintf(app_id, sizeof app_id, "%s", names[i]);
+      }
+    }
+    if (!app_id[0]) note_add(note, note_n, "approach not in nav database");
+  }
+  if (r.star[0] || app_id[0] || r.dest_rwy[0]) {
+    if (!load_arrival(r.star[0] ? r.star : nullptr, r.star_trans[0] ? r.star_trans : nullptr,
+                      app_id[0] ? app_id : nullptr, r.app_trans[0] ? r.app_trans : nullptr,
+                      r.dest_rwy[0] ? r.dest_rwy : nullptr, &perr)) {
+      note_add(note, note_n, perr ? perr : "arrival");
+    } else if (r.star[0]) {
+      const char *names[64];
+      const int ns = procs_for(r.dest, navdb::CIFP_STAR, r.dest_rwy[0] ? r.dest_rwy : nullptr, names, 64);
+      bool found = false;
+      for (int i = 0; i < ns; i++) if (!std::strcmp(names[i], r.star)) found = true;
+      if (!found) note_add(note, note_n, "STAR not in nav database");
+    }
+  }
+  if (r.dep_pat) note_add(note, note_n, "visual departure pattern");
+  if (r.arr_pat) note_add(note, note_n, "visual approach pattern");
+  fpl_changed(F("planner route %s-%s (%d legs, %d unresolved, %d airway)", r.orig, r.dest, r.n, unknown, airway_fail));
+  lnav_autolink("planner");
+  return true;
+}
+
 }  // namespace fms
 }  // namespace avx
 }  // namespace dh8

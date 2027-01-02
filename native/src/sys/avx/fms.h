@@ -171,6 +171,7 @@ struct Settings {
   int ta = 18000;
   int tune_pre[2][4] = {{121500, 118000, 122800, 121600}, {121500, 123450, 122800, 121900}};
   int tune_rcl[2] = {0, 0}; int tune_last = 0;
+  int atc_rte = 0;                      // REQUEST ATC RTE: 0 CPDLC (default), 1 simulator flight planner
 };
 struct Radio { double nav1 = 0, nav2 = 0, adf1 = 0, adf2 = 0, com1 = 0, com2 = 0, xpdr = 0; };
 struct Ap { bool sns = false; double roll_mode = 0; };

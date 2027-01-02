@@ -10,6 +10,7 @@
 
 namespace dh8d {
 namespace efb {
+const dh8::avx::fms::PlanRoute &route_plan();
 
 Ofp OFP;
 bool OFP_ok = false, OFP_busy = false;
@@ -206,6 +207,7 @@ static void on_reply(bool ok, const char *body, unsigned len, const char *err, v
 }
 
 bool ofp_fetch() {
+  if (plan_sim()) return false;
   char id[48];
   const char *s = SET.sb_id;
   while (*s == ' ') s++;
@@ -234,7 +236,7 @@ bool ofp_fetch() {
 
 // ---- OFP -> load planner / performance ----------------------------------------------------------------------------------
 void ofp_to_load(bool quiet) {
-  if (!OFP_ok) return;
+  if (plan_sim() || !OFP_ok) return;
   PLAN.pax = (int)clamp(std::isnan(OFP.pax) ? 0 : OFP.pax, 0, PAX_MAX);
   double cargo = std::isnan(OFP.cargo) ? 0 : OFP.cargo;
   PLAN.cargo = clamp(cargo, 0, HOLD_FWD + HOLD_AFT);
@@ -243,7 +245,7 @@ void ofp_to_load(bool quiet) {
   if (!quiet) toast(T_OK, "Plan only, not loaded yet: %d passengers, cargo %s, fuel %s", PLAN.pax, wfmt(PLAN.cargo), wfmt(PLAN.fuel));
 }
 void ofp_load_now() {
-  if (!OFP_ok) return;
+  if (plan_sim() || !OFP_ok) return;
   if (lb_boarding()) { toast(T_WARN, "Boarding is running: wait for it or stop it first"); return; }
   ofp_to_load(true);
   lb_load_now();
@@ -314,7 +316,7 @@ void metar_live() {
 
 static AV a_hdg{"PLANE HEADING DEGREES MAGNETIC", "degrees", 0};
 void ofp_to_perf() {
-  if (!OFP_ok) return;
+  if (plan_sim() || !OFP_ok) return;
   if (!std::isnan(OFP.tow) && OFP.tow > 0) PIN.tow = OFP.tow;
   if (!std::isnan(OFP.ldw) && OFP.ldw > 0) PIN.lw = OFP.ldw;
   perf_rwy_update();                                                         // a runway of the plan brings its own elevation
@@ -334,10 +336,20 @@ void ofp_to_perf() {
 namespace fms = dh8::avx::fms;
 static int g_up_unit = 1;
 static int g_up = 0;            // 0 idle, 1 waiting for the FMS fetch, 2 done, 3 failed
+static bool g_up_plan = false;  // true: load the imported planner route, not a SimBrief fetch
 static double g_up_t = 0;
-static char g_up_msg[96] = "";
+static char g_up_msg[200] = "";
+static char g_up_note[160] = "";
 bool fms_uplink(int unit) {
   g_up_unit = unit == 2 ? 2 : 1;
+  if (plan_sim()) {
+    if (!route_have()) { toast(T_WARN, "Import a route from the flight planner first"); return false; }
+    g_up_plan = true;
+    g_up = 1; g_up_t = now();
+    std::snprintf(g_up_msg, sizeof g_up_msg, "Sending the route to the FMS ...");
+    return true;
+  }
+  g_up_plan = false;
   char id[48];
   std::snprintf(id, sizeof id, "%s", SET.sb_id);
   if (!id[0]) { toast(T_WARN, "Enter your SimBrief user name or pilot ID first"); return false; }
@@ -360,6 +372,27 @@ void smoke_reply(bool ok, const char *body, unsigned len, int http) {
 #endif
 void simbrief_update() {
   if (g_up != 1) return;
+  if (g_up_plan) {
+    const char *err = nullptr;
+    const int was = fms::FMS_ID;
+    fms::fms_enter(g_up_unit);
+    const bool loaded = fms::planner_load(route_plan(), g_up_note, sizeof g_up_note, &err);
+    fms::fms_enter(was);
+    if (!loaded && err && (!std::strcmp(err, "NAV DATA LOADING") || !std::strcmp(err, "PROCEDURES LOADING") || !std::strcmp(err, "AIRWAYS LOADING")) && now() - g_up_t < 30) return;
+    if (loaded) {
+      g_up = 2;
+      if (g_up_note[0]) std::snprintf(g_up_msg, sizeof g_up_msg, "Route %s - %s loaded in %s. Not loaded: %s", route_plan().orig, route_plan().dest,
+                                      fms::SETTINGS.dual_sync ? "the FMS" : g_up_unit == 2 ? "FMS 2" : "FMS 1", g_up_note);
+      else std::snprintf(g_up_msg, sizeof g_up_msg, "Route %s - %s loaded in %s", route_plan().orig, route_plan().dest,
+                         fms::SETTINGS.dual_sync ? "the FMS" : g_up_unit == 2 ? "FMS 2" : "FMS 1");
+      toast(g_up_note[0] ? T_WARN : T_OK, "%s", g_up_msg);
+    } else {
+      g_up = 3;
+      std::snprintf(g_up_msg, sizeof g_up_msg, "FMS: %s", err ? err : "load failed");
+      toast(T_WARN, "%s", g_up_msg);
+    }
+    return;
+  }
   if (fms::SB.busy && now() - g_up_t < 30) return;
   if (!fms::SB.has_ofp) {
     g_up = 3;

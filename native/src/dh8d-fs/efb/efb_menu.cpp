@@ -8,6 +8,7 @@
 
 namespace dh8d {
 namespace efb {
+const dh8::avx::fms::PlanRoute &route_plan();
 namespace menu {
 namespace fms = dh8::avx::fms;
 
@@ -15,7 +16,7 @@ enum Cmd {
   M_PAX = 1, M_CARGO, M_FUEL, M_PRESET, M_LOAD_NOW, M_BOARD, M_DEBOARD, M_REFUEL,
   M_STATE = 10, M_STATE_CANCEL, M_DOOR, M_GPU, M_CHOCKS, M_TUG, M_TUG_STEER,
   M_TEXT = 20, M_DL_ON, M_OFP, M_OFP_LOAD, M_OFP_PERF, M_UPLINK, M_OFP_NOW,
-  M_OPT = 30, M_SLOT_LOAD, M_SLOT_SAVE,
+  M_OPT = 30, M_SLOT_LOAD, M_SLOT_SAVE, M_IMPORT = 33,
 };
 
 // ---- options: ARG2 = index, ARG = value; published as L:DH8D_M_O<index> (the panel's OPT table has the same order)
@@ -58,10 +59,10 @@ constexpr int N_OPT = (int)(sizeof kOpt / sizeof *kOpt);
 
 // ---- status
 enum St { PAX, CARGO, FUEL, ZFW, TOW, LW, CG_Z, CG_T, CG_MIN, TRIM, WARN, L_ZFW, L_TOW, L_FUEL, L_PAX, L_CG, BRD, BRDP, REFU, TGT, JOB, JOBP, CAN, DOORS_M, GPU, CHK,
-          TUGS, TUGV, TUGD, GSX, GSX_B, GSX_D, GSX_R, GSX_P, LINK, UNREAD, FLT_A, FLT_B, SBID, OFPS, ORIG, DEST, O_BLK, O_PAX, O_ETE, UPL, ENG, PARKED, GPU_DC, GPU_AC, SL_USED, SL_CAN, SL_POS, SL_SAVE, N_ST };
+          TUGS, TUGV, TUGD, GSX, GSX_B, GSX_D, GSX_R, GSX_P, LINK, UNREAD, FLT_A, FLT_B, SBID, OFPS, ORIG, DEST, O_BLK, O_PAX, O_ETE, UPL, ENG, PARKED, GPU_DC, GPU_AC, SL_USED, SL_CAN, SL_POS, SL_SAVE, FPS, RTE, N_ST };
 static const char *const kSt[N_ST] = {
   "PAX", "CARGO", "FUEL", "ZFW", "TOW", "LW", "CG_Z", "CG_T", "CG_MIN", "TRIM", "WARN", "L_ZFW", "L_TOW", "L_FUEL", "L_PAX", "L_CG", "BRD", "BRDP", "REFU", "TGT", "JOB", "JOBP", "CAN", "DOORS", "GPU",
-  "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE"};
+  "CHK", "TUGS", "TUGV", "TUGD", "GSX", "GSX_B", "GSX_D", "GSX_R", "GSX_P", "LINK", "UNREAD", "FLT_A", "FLT_B", "SBID", "OFP", "ORIG", "DEST", "O_BLK", "O_PAX", "O_ETE", "UPL", "ENG", "PARKED", "GPU_DC", "GPU_AC", "SL_USED", "SL_CAN", "SL_POS", "SL_SAVE", "FPS", "RTE"};
 static int l_cmd, l_arg, l_arg2, l_ack, l_ready, l_st[N_ST], l_opt[N_OPT];
 constexpr int NAME_P = (SLOT_NAME + 6) / 7;                                       // names of the saved states: 7 characters of 7 bit per variable
 static int l_nm[SLOT_N][NAME_P]; static double nm_sent[SLOT_N][NAME_P];
@@ -142,11 +143,12 @@ static void run(int c, double a, double b) {
     case M_TUG_STEER: TUG.pedals = false; TUG.steer_set = clamp(a, -1, 1); break;
     case M_TEXT: lvs(l_arg, 0); text_chunk(a, ib); break;
     case M_DL_ON: fms::dl_set_enabled_panel(a > 0.5); break;
-    case M_OFP: ofp_fetch(); break;
-    case M_OFP_LOAD: ofp_to_load(); break;
-    case M_OFP_NOW: ofp_load_now(); break;
-    case M_OFP_PERF: ofp_to_perf(); break;
+    case M_OFP: if (plan_sim()) toast(T_WARN, "Flight Planner is Sim"); else ofp_fetch(); break;
+    case M_OFP_LOAD: if (!plan_sim()) ofp_to_load(); break;
+    case M_OFP_NOW: if (!plan_sim()) ofp_load_now(); break;
+    case M_OFP_PERF: if (!plan_sim()) ofp_to_perf(); break;
     case M_UPLINK: fms_uplink(pick(a, 0, 2)); break;
+    case M_IMPORT: if (plan_sim()) route_import(); else toast(T_WARN, "Flight Planner is SimBrief"); break;
     case M_OPT: if (ib >= 0 && ib < N_OPT) { kOpt[ib].set(a); save_settings(); } break;
     case M_SLOT_LOAD: slot_load(pick(a, 0, SLOT_N - 1)); break;
     case M_SLOT_SAVE: slot_save(pick(a, 0, SLOT_N - 1)); break;
@@ -170,7 +172,15 @@ static void publish() {
   s[LINK] = fms::dl_link_state(); s[UNREAD] = fms::DL.unread;
   const char *cs = fms::DL.callsign.c(); s[FLT_A] = pack4(cs); s[FLT_B] = std::strlen(cs) > 4 ? pack4(cs + 4) : 0;
   s[SBID] = SET.sb_id[0] != 0; s[OFPS] = OFP_busy ? 1 : OFP_ok ? 2 : OFP_err[0] ? 3 : 0;
-  s[ORIG] = OFP_ok ? pack4(OFP.orig) : 0; s[DEST] = OFP_ok ? pack4(OFP.dest) : 0;
+  s[FPS] = plan_sim() ? 0 : 1;
+  if (plan_sim()) {
+    s[RTE] = route_have() ? 1 : 0;
+    s[ORIG] = route_have() ? pack4(route_plan().orig) : 0;
+    s[DEST] = route_have() ? pack4(route_plan().dest) : 0;
+  } else {
+    s[RTE] = 0;
+    s[ORIG] = OFP_ok ? pack4(OFP.orig) : 0; s[DEST] = OFP_ok ? pack4(OFP.dest) : 0;
+  }
   s[O_BLK] = OFP_ok ? OFP.f_block : 0; s[O_PAX] = OFP_ok ? OFP.pax : 0; s[O_ETE] = OFP_ok ? OFP.ete_s : 0;
   s[UPL] = fms_status()[0] != 0; s[ENG] = (a_comb[0].get() > 0.5 ? 1 : 0) + (a_comb[1].get() > 0.5 ? 2 : 0); s[PARKED] = stopped_on_ground();
   s[SL_USED] = s[SL_CAN] = s[SL_POS] = 0; s[SL_SAVE] = slot_can_save(nullptr);

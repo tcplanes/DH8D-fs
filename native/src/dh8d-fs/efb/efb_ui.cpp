@@ -603,6 +603,7 @@ void gauge_draw(NVGcontext *vg, int w, int h) {
     ui::F_MONO = dh8::g::font("fonts/JetBrainsMono-Regular.ttf", dh8::g::ASSETS);
   }
   g_vg = vg;
+  charts_context(vg);
   dh8::g::begin(vg, 1, w > 0 ? w : (int)SW, h > 0 ? h : (int)SH, SW, SH);
   if (g_held) g_used = dh8::run_time();
   const double per = dh8::run_time() - g_used < 1.5 || QN > 0 ? 0 : 0.12;
