@@ -1,0 +1,11 @@
+provider,Example Carrier
+title,NORMAL CHECKLIST
+credit,Example Carrier
+source,
+section,PRE START
+item,PARKING BRAKE,SET
+item,DOORS,CLOSED
+note,Request clearance
+section,AFTER LANDING
+item,FLAPS,RETRACTED
+item,TAXI LIGHTS,ON

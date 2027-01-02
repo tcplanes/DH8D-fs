@@ -18,7 +18,7 @@ static const Settings kSetDefaults = {"", 0, -1, 0, 1.0, 84, 13, 0, 2, 0, {0, 0}
 Settings SET = kSetDefaults;
 void settings_defaults() {
   SET = kSetDefaults;
-  static const int kTask[] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CHARTS, 0, 0};
+  static const int kTask[] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CLIST, P_CHARTS, 0};
   for (int i = 0; i < TASK_SLOT_N; i++) SET.task_slot[i] = kTask[i];
   thr::defaults(); clv::defaults();
 }
@@ -29,7 +29,7 @@ bool SCREEN_ON = true;
 const char *page_title(int p) {
   static const char *const T[P_COUNT] = {"Home", "Route & OFP", "Briefing (OFP)", "Load and Balance", "Take-off and Landing Speeds",
                                          "Ground Services & Panel States", "Aircraft state", "Failures & Maintenance", "Settings",
-                                         "System study", "Calculations", "Kneeboard", "Charts", "Throttle calibration"};
+                                         "System study", "Calculations", "Kneeboard", "Charts", "Throttle calibration", "Checklist"};
   return p >= 0 && p < P_COUNT ? T[p] : "";
 }
 void go(int p) { if (p > P_HOME && p < P_COUNT) win_open(p); }   // an app = a window of the shell (P_OFP / P_STATES: their tab)
@@ -169,10 +169,11 @@ int settings_text(char *b, int n) {
   if (q < 0 || q >= n) return q;
   int r = q + clv::cfg_text(b + q, n - q);
   for (int i = 0; i < TASK_SLOT_N && r > 0 && r < n; i++) r += std::snprintf(b + r, n - r, "task%d=%d\n", i + 1, SET.task_slot[i]);
+  if (r > 0 && r < n) r += std::snprintf(b + r, n - r, "chk_prov=%s\n", SET.chk_prov);
   return r;
 }
 void save_settings() {
-  char b[2048];
+  char b[3072];
   const int k = settings_text(b, sizeof b);
   sb_publish();   // also when the file cannot be written
   FILE *f = dh8::misc::open_work_file(kCfg, "wb");
@@ -265,6 +266,7 @@ int settings_line(char *l) {
     else if (!std::strcmp(l, "fail_escal")) SET.fail_escal = std::atoi(e) ? 1 : 0;
     else if (thr::cfg_line(l, e)) {}   // thr_on, thr_link, thr1, thr2
     else if (clv::cfg_line(l, e)) {}   // cond_on, cond_link, cond1, cond2
+    else if (!std::strcmp(l, "chk_prov")) std::snprintf(SET.chk_prov, sizeof SET.chk_prov, "%s", e);
     else r = 0;
   }
   return r;
@@ -432,6 +434,7 @@ static void update() {
   ground_update();
   fail_update();
   maint_update();
+  checklist_update();
   perf_publish();
   { static int fc = -1; if (fc != SET.fd_single) { fc = SET.fd_single; lset("DH8D_FD_SINGLE_CUE", fc); } }   // FD_CUE: PFD FD type, on change
   g_fms_apu = SET.fms_apu;

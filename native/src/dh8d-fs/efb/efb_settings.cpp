@@ -522,7 +522,7 @@ static float st_personal(float x, float y, float w) {
   y = group(x, y, "Task bar");
   y += hint(x, y, w, "Each slot is one place on the task bar, from the left. A slot can be left empty. The same app is moved if it is already in another slot.");
   y += 16;
-  static Opt TASK_OPT[12];
+  static Opt TASK_OPT[13];
   static const SetFn TASK_SET[TASK_SLOT_N] = {
     [](int v) { set_task_slot(0, v); }, [](int v) { set_task_slot(1, v); }, [](int v) { set_task_slot(2, v); },
     [](int v) { set_task_slot(3, v); }, [](int v) { set_task_slot(4, v); }, [](int v) { set_task_slot(5, v); },
@@ -532,8 +532,8 @@ static float st_personal(float x, float y, float w) {
   };
   TASK_OPT[0] = {0, "Empty", false};
   int no = 1;
-  static const int TASK_APPS[] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CHARTS};
-  int apps[11];
+  static const int TASK_APPS[] = {P_SET, P_THR, P_FAIL, P_SYS, P_CALC, P_GROUND, P_SB, P_LOAD, P_PERF, P_KNEE, P_CLIST, P_CHARTS};
+  int apps[12];
   const int napp = (int)(sizeof TASK_APPS / sizeof TASK_APPS[0]);
   for (int i = 0; i < napp; i++) apps[i] = TASK_APPS[i];
   for (int a = 1; a < napp; a++) {
@@ -650,7 +650,19 @@ static float st_accounts(float x, float y, float w) {
                "LIDO uses the simulator Charts API.",
                O_CHARTS, 1, 0, +[](int) {});
 #endif
-  return y + 20;
+  checklist_update();
+  static Opt PROV_OPT[16];
+  const int pn = checklist_provider_n() < 16 ? checklist_provider_n() : 16;
+  for (int i = 0; i < pn; i++) PROV_OPT[i] = {i, checklist_provider_name(i), false};
+  y = row_list(x, y, w, "Checklist provider", "Normal checklist used by the Checklist app. Kept for the livery you fly now.",
+               "Put extra lists in the work/checklists folder, then tap Reload files.",
+               PROV_OPT, pn, checklist_provider_cur(), [](int v) { checklist_provider_choose(v); });
+  y += 8;
+  if (tbtn(x, y, 200, 42, "Reload files", "chk reload", false, false)) {
+    checklist_reload();
+    toast(T_OK, "Checklist files reloaded");
+  }
+  return y + 62;
 }
 static float st_about(float x, float y, float w) {
   const SP &c = sp();
